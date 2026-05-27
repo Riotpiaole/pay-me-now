@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pay Me On Time — Requirements v2</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2a2d3e;
+      --accent: #7c6af7;
+      --accent2: #4fd1c5;
+      --warn: #f6ad55;
+      --danger: #fc8181;
+      --green: #68d391;
+      --text: #e2e8f0;
+      --muted: #718096;
+      --code-bg: #12151f;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg); color: var(--text);
+      font-size: 14px; line-height: 1.65; padding: 40px 24px;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+
+    /* ── Header ── */
+    header { margin-bottom: 36px; border-bottom: 1px solid var(--border); padding-bottom: 24px; }
+    header h1 { font-size: 30px; font-weight: 700; color: #fff; letter-spacing: -.5px; }
+    header .subtitle { color: var(--muted); margin-top: 8px; font-size: 13px; }
+    .tag {
+      display: inline-block; font-size: 11px; font-weight: 600;
+      padding: 2px 9px; border-radius: 4px; margin-right: 5px;
+      letter-spacing: .05em; text-transform: uppercase;
+    }
+    .tag-v2     { background: rgba(104,211,145,.2);  color: var(--green); }
+    .tag-purple { background: rgba(124,106,247,.2);  color: var(--accent); }
+    .tag-teal   { background: rgba(79,209,197,.15);  color: var(--accent2); }
+    .tag-warn   { background: rgba(246,173,85,.15);  color: var(--warn); }
+
+    /* ── TOC ── */
+    .toc {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 20px; margin-bottom: 40px;
+      display: flex; flex-wrap: wrap; gap: 6px 22px;
+    }
+    .toc a { font-size: 12px; color: var(--muted); text-decoration: none; display: flex; align-items: center; gap: 5px; }
+    .toc a:hover { color: var(--accent2); }
+    .toc a .n { color: var(--accent); font-weight: 600; }
+
+    /* ── Section ── */
+    section { margin-bottom: 44px; }
+    h2 {
+      font-size: 17px; font-weight: 600; color: #fff;
+      margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
+    }
+    h2::before { content: attr(data-icon); font-size: 16px; }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px 20px; margin-bottom: 12px;
+    }
+    .card:last-child { margin-bottom: 0; }
+    .card-title { font-weight: 600; color: #fff; font-size: 14px; margin-bottom: 5px; }
+    .card p, .card ul { color: var(--muted); font-size: 13px; }
+    .card ul { padding-left: 16px; }
+    .card ul li { margin-bottom: 3px; }
+
+    /* ── Grids ── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; }
+    @media (max-width: 700px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .grid-4 { grid-template-columns: 1fr 1fr; }
+    }
+
+    /* ── Code/pattern box ── */
+    .code-box {
+      background: var(--code-bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 20px 22px;
+      font-family: "SF Mono", Menlo, monospace; font-size: 12px;
+      color: var(--muted); line-height: 2; overflow-x: auto;
+    }
+    .hl  { color: var(--accent); }
+    .hl2 { color: var(--accent2); }
+    .hl3 { color: var(--warn); }
+    .hl4 { color: var(--green); }
+
+    /* ── Trigger diagram ── */
+    .trigger-diagram {
+      background: var(--code-bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 28px 24px;
+      display: flex; align-items: center; gap: 12px; overflow-x: auto;
+    }
+    .trig-col { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
+    .trig-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px 18px; text-align: center; min-width: 148px;
+    }
+    .trig-box.primary { border-color: var(--accent); }
+    .trig-box.fallback { border-color: var(--warn); }
+    .trig-box.agent   { border-color: var(--accent2); background: rgba(79,209,197,.06); min-width: 160px; }
+    .trig-box .tb-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: 3px; }
+    .trig-box .tb-name  { font-size: 13px; font-weight: 700; color: #fff; }
+    .trig-box .tb-sub   { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .trig-arrows { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; padding: 0 4px; }
+    .tarrow { display: flex; align-items: center; gap: 6px; font-family: monospace; font-size: 11px; }
+    .tarrow .al { color: var(--muted); white-space: nowrap; }
+    .tarrow .ai { font-size: 16px; }
+    .trig-join { font-size: 26px; color: var(--accent2); flex-shrink: 0; padding: 0 2px; }
+
+    /* ── Flow ── */
+    .flow { display: flex; flex-direction: column; }
+    .flow-step { display: flex; gap: 16px; align-items: flex-start; }
+    .flow-left { display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
+    .step-badge {
+      width: 32px; height: 32px; border-radius: 50%; font-weight: 700; font-size: 12px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .badge-t  { background: rgba(246,173,85,.15); border: 1.5px solid var(--warn);    color: var(--warn); }
+    .badge-n  { background: rgba(124,106,247,.2);  border: 1.5px solid var(--accent);  color: var(--accent); }
+    .badge-w  { background: rgba(246,173,85,.2);   border: 1.5px solid var(--warn);    color: var(--warn); }
+    .flow-line { width: 2px; flex: 1; min-height: 20px; margin: 4px 0; }
+    .line-t  { background: linear-gradient(to bottom, var(--warn), var(--accent)); }
+    .line-n  { background: linear-gradient(to bottom, var(--accent), transparent); }
+    .flow-body { padding-bottom: 20px; flex: 1; }
+    .flow-body .card { margin-bottom: 0; }
+
+    /* ── Arch component cards ── */
+    .arch-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 14px;
+    }
+    .arch-box.core { border-color: var(--accent2); background: rgba(79,209,197,.04); }
+    .arch-box .ai  { font-size: 20px; margin-bottom: 6px; }
+    .arch-box .an  { font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 3px; }
+    .arch-box .at  { font-size: 11px; color: var(--accent); margin-bottom: 5px; }
+    .arch-box .ad  { font-size: 11px; color: var(--muted); line-height: 1.55; }
+
+    /* ── Eval table ── */
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead tr { border-bottom: 1px solid var(--border); }
+    th { text-align: left; padding: 10px 12px; color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    .metric { font-weight: 600; color: #fff; }
+    .pass   { color: var(--green); font-weight: 600; }
+    .row-group td {
+      background: rgba(124,106,247,.07); color: var(--accent);
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .07em; padding: 6px 12px;
+    }
+
+    /* ── Ambiguity ── */
+    .amb-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px;
+    }
+    .amb-q { font-weight: 600; color: #fff; font-size: 13px; margin-bottom: 6px; }
+    .amb-p { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .amb-choice {
+      font-size: 12px; color: var(--accent2);
+      border-top: 1px solid var(--border); padding-top: 8px;
+    }
+    .amb-choice strong { display: block; margin-bottom: 2px; }
+    .amb-why { font-size: 12px; color: var(--muted); margin-top: 5px; }
+
+    /* ── Risk badges ── */
+    .risk { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 3px; margin-right: 4px; }
+    .risk-h { background: rgba(252,129,129,.2); color: var(--danger); }
+    .risk-m { background: rgba(246,173,85,.2);  color: var(--warn); }
+    .risk-l { background: rgba(104,211,145,.2); color: var(--green); }
+
+    hr { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
+    .muted { color: var(--muted); font-size: 13px; }
+    code { font-family: monospace; font-size: 12px; color: var(--accent2); }
+  </style>
+</head>
+<body>
+<div class="container">
+
+<!-- ════════════════════════════════════════
+     HEADER
+════════════════════════════════════════ -->
+<header>
+  <h1>Pay Me On Time</h1>
+  <p style="margin-top:8px;">
+    <span class="tag tag-v2">v2</span>
+    <span class="tag tag-purple">Requirements</span>
+    <span class="tag tag-teal">Agentic Design</span>
+    <span class="tag tag-warn">Draft · 2026</span>
+  </p>
+  <p class="subtitle" style="margin-top:10px;">
+    An event-driven ReAct agent that monitors your inbox via push webhook, extracts the latest invoice per vendor, and executes payment — with a human-in-the-loop safety gate.
+  </p>
+</header>
+
+<!-- ════════════════════════════════════════
+     TOC
+════════════════════════════════════════ -->
+<nav class="toc">
+  <a href="#objective"><span class="n">01</span> Objective</a>
+  <a href="#pattern"><span class="n">02</span> Agentic Pattern</a>
+  <a href="#trigger"><span class="n">03</span> Trigger</a>
+  <a href="#flow"><span class="n">04</span> End-to-End Flow</a>
+  <a href="#architecture"><span class="n">05</span> System Architecture</a>
+  <a href="#evaluation"><span class="n">06</span> Evaluation</a>
+  <a href="#ambiguity"><span class="n">07</span> Ambiguity Map</a>
+  <a href="#risks"><span class="n">08</span> Key Risks</a>
+</nav>
+
+<!-- ════════════════════════════════════════
+     01 · OBJECTIVE
+════════════════════════════════════════ -->
+<section id="objective">
+  <h2 data-icon="🎯">Objective</h2>
+  <div class="card">
+    <p>Eliminate manual bill-pay by having an agent watch email, extract invoice details (payee, amount, due date), validate them, and schedule or execute payment — notifying the user at key decision points.</p>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════
+     02 · AGENTIC PATTERN
+════════════════════════════════════════ -->
+<section id="pattern">
+  <h2 data-icon="🧠">Agentic Pattern</h2>
+  <p class="muted" style="margin-bottom:14px;">
+    <strong style="color:#fff">ReAct (Reason + Act)</strong> loop with a
+    <strong style="color:#fff">Human-in-the-Loop (HITL)</strong> gate before payment.
+    The agent is <strong style="color:#fff">event-driven</strong> — it sleeps between runs and is woken by a push webhook.
+  </p>
+
+  <div class="code-box">
+<span class="hl3">TRIGGER</span>  ── Email provider webhook fires on new email arrival<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓  agent wakes  (hourly cron is the safety-net fallback)<br/>
+<br/>
+<span class="hl">REACT LOOP</span><br/>
+&nbsp;&nbsp;<span class="hl2">Perceive</span> ── fetch email payload → classify: invoice candidate?<br/>
+&nbsp;&nbsp;<span class="hl3">⬦ COMPACT #1</span>  { message_id, is_invoice, sender_domain, attachment_types }  ← raw email discarded<br/>
+&nbsp;&nbsp;<span class="hl2">Reason &nbsp;</span> ── LLM extracts fields → validate → deduplicate<br/>
+&nbsp;&nbsp;<span class="hl3">⬦ COMPACT #2</span>  { vendor, invoice_id, amount_due, currency, due_date, payment_ref, confidence{} }  ← LLM response discarded<br/>
+&nbsp;&nbsp;<span class="hl2">Plan &nbsp;&nbsp;&nbsp;</span> ── match payee → compute payment schedule<br/>
+&nbsp;&nbsp;<span class="hl3">⬦ COMPACT #3</span>  { dedup_status, payee_id, payment_date, escalation_reason? }  ← DB results discarded<br/>
+&nbsp;&nbsp;<span class="hl3">Gate &nbsp;&nbsp;&nbsp;</span> ── HUMAN APPROVAL  (always new payee · tiered for known)<br/>
+&nbsp;&nbsp;<span class="hl3">⬦ COMPACT #4</span>  { approval_status, approved_by, approved_at, amount_confirmed }  ← email thread discarded<br/>
+&nbsp;&nbsp;<span class="hl2">Act &nbsp;&nbsp;&nbsp;&nbsp;</span> ── call payment API → mark invoice paid<br/>
+&nbsp;&nbsp;<span class="hl3">⬦ COMPACT #5</span>  { transaction_id, payment_status, retry_count }  ← API response discarded<br/>
+&nbsp;&nbsp;<span class="hl2">Verify &nbsp;</span> ── confirm transaction → write full state to audit log → notify user<br/>
+&nbsp;&nbsp;<span class="hl">↺ sleeps until next webhook</span>
+  </div>
+
+  <div class="grid-3" style="margin-top:14px;">
+    <div class="card">
+      <div class="card-title">Why ReAct, not a fixed pipeline?</div>
+      <p>Invoices are unstructured. The agent must reason over ambiguous fields ("Amount Due" vs "Total" vs "Balance"), retry on extraction failure, and branch on confidence — things a rigid pipeline cannot handle.</p>
+    </div>
+    <div class="card">
+      <div class="card-title">Why HITL gate?</div>
+      <p>Payment is irreversible. A false-positive extraction (wrong amount or payee) causes real financial harm. The gate is cheap relative to that risk and can be relaxed per-vendor once a trust threshold is earned.</p>
+    </div>
+    <div class="card">
+      <div class="card-title">Why compaction between steps?</div>
+      <p>Invoice PDFs and LLM responses can be thousands of tokens. Carrying the full growing context into every downstream step wastes tokens and risks context-window overflow on large invoices. Each ⬦ COMPACT checkpoint discards raw content and passes only a lean <code>InvoiceProcessingState</code> object forward. Raw data is preserved in the audit log — not in the active context.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════
+     03 · TRIGGER
+════════════════════════════════════════ -->
+<section id="trigger">
+  <h2 data-icon="⚡">Trigger</h2>
+  <p class="muted" style="margin-bottom:16px;">
+    The trigger is the <strong style="color:#fff">entry point</strong> — it sits outside the ReAct loop and has one job: wake the agent.
+    It carries no invoice logic. One new email event = one loop invocation.
+  </p>
+
+  <!-- Visual diagram -->
+  <div class="trigger-diagram">
+    <div class="trig-col">
+      <div class="trig-box primary">
+        <div class="tb-label">Primary</div>
+        <div class="tb-name">Email Provider</div>
+        <div class="tb-sub">Gmail Pub/Sub · IMAP IDLE</div>
+      </div>
+      <div class="trig-box fallback">
+        <div class="tb-label">Fallback</div>
+        <div class="tb-name">Cron Scheduler</div>
+        <div class="tb-sub">Hourly safety net</div>
+      </div>
+    </div>
+
+    <div class="trig-arrows">
+      <div class="tarrow">
+        <span class="al">new email event</span>
+        <span class="ai" style="color:var(--accent);">──▶</span>
+      </div>
+      <div class="tarrow">
+        <span class="al">missed-event scan</span>
+        <span class="ai" style="color:var(--warn);">──▶</span>
+      </div>
+    </div>
+
+    <div class="trig-join">⟶</div>
+
+    <div class="trig-box agent">
+      <div class="tb-label">Wakes</div>
+      <div class="tb-name">Agent Runtime</div>
+      <div class="tb-sub">ReAct loop begins</div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-top:14px;">
+    <div class="card">
+      <div class="card-title">Primary — Push Webhook</div>
+      <p>Email provider fires a notification the instant a new email lands. Agent fetches the full message via OAuth and starts the loop. Expected wake latency: <strong>&lt; 5 s</strong>. Requires one-time OAuth consent + Pub/Sub topic setup per provider.</p>
+    </div>
+    <div class="card">
+      <div class="card-title">Fallback — Hourly Cron</div>
+      <p>Queries emails received since <code>last_checked_at</code> timestamp. Catches any webhooks dropped during downtime or provider outages. Worst-case delay: <strong>60 min</strong> — acceptable given invoices carry days of lead time.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">What the trigger does NOT do</div>
+    <p>The trigger does not parse, classify, or reason about the email. It only fetches the raw payload and hands a message object to the agent. This keeps the trigger stateless — swapping Gmail for Outlook requires zero changes to the ReAct loop.</p>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════
+     04 · END-TO-END FLOW
+════════════════════════════════════════ -->
+<section id="flow">
+  <h2 data-icon="🔄">End-to-End Flow</h2>
+  <div class="flow">
+
+    <!-- T: Trigger -->
+    <div class="flow-step">
+      <div class="flow-left">
+        <div class="step-badge badge-t">T</div>
+        <div class="flow-line line-t"></div>
+      </div>
+      <div class="flow-body">
+        <div class="card" style="border-color:rgba(246,173,85,.35);">
+          <div class="card-title" style="color:var(--warn);">Trigger <span style="font-weight:400;font-size:12px;color:var(--muted);">— entry point, outside the loop</span></div>
+          <p>Webhook fires on new email (or cron fallback runs hourly). Agent wakes, fetches the raw email payload via OAuth, and hands it to the loop. No logic here.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1: Classification -->
+    <div class="flow-step">
+      <div class="flow-left">
+        <div class="step-badge badge-n">1</div>
+        <div class="flow-line line-n"></div>
+      </div>
+      <div class="flow-body">
+        <div class="card">
+          <div class="card-title">Invoice Classification</div>
+          <p>Filter by sender domain, subject keywords, and attachment type (PDF, HTML). Binary decision: invoice candidate or not. Non-matches are discarded and logged. This is a cheap gate that runs before touching the LLM.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2: Extraction -->
+    <div class="flow-step">
+      <div class="flow-left">
+        <div class="step-badge badge-n">2</div>
+        <div class="flow-line line-n"></div>
+      </div>
+      <div class="flow-body">
+        <div class="card">
+          <div class="card-title">Invoice Extraction</div>
+          <p>Pass email body + attachments to LLM extraction tool. Target fields: <strong>vendor</strong>, <strong>invoice ID</strong>, <strong>amount due</strong>, <strong>currency</strong>, <strong>due date</strong>, <strong>payment reference</strong>. Output: structured object with per-field confidence scores. Fields below threshold (0.85) are flagged for human review.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3: Dedup -->
+    <div class="flow-step">
+      <div class="flow-left">
+        <div class="step-badge badge-n">3</div>
+        <div class="flow-line line-n"></div>
+      </div>
+      <div class="flow-body">
+        <div class="card">
+          <div class="card-title">Deduplication &amp; Latest-Invoice Resolution</div>
+          <p>Check invoice store for duplicate invoice IDs. When multiple invoices exist for the same vendor, keep only the latest by issue date (not received date). Mark older unpaid invoices as superseded.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4: Payee match -->
+    <div class="flow-step">
+      <div class="flow-left">
+        <div class="step-badge badge-n">4</div>
+        <div class="flow-line line-n"></div>
+      </div>
+      <div class="flow-body">
+        <div class="card">
+          <div class="card-title">Payee Matching &amp; Payment Schedule</div>
+          <p>Resolve vendor name to a saved payee record (bank account / biller code). Compute payment date: <em>max(today, due_date − buffer_days)</em>. Unknown vendor → escalate to user for payee setup before proceeding.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- !: HITL -->
+    <div class="flow-step">
+      <div class="flow-left">
+        <div class="step-badge badge-w">!</div>
+        <div class="flow-line" style="width:2px;flex:1;min-height:20px;margin:4px 0;background:linear-gradient(to bottom,var(--warn),transparent);"></div>
+      </div>
+      <div class="flow-body">
+        <div class="card" style="border-color:rgba(246,173,85,.45);">
+          <div class="card-title" style="color:var(--warn);">Human Approval Gate</div>
+          <p>Push a summary notification with extracted details and one-click approve / reject / edit. <strong>Auto-approve</strong> only for trusted payees under the user's configured threshold. Timeout = do NOT pay → re-notify once → flag as overdue-risk.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5: Payment -->
+    <div class="flow-step">
+      <div class="flow-left">
+        <div class="step-badge badge-n">5</div>
+        <div class="flow-line line-n"></div>
+      </div>
+      <div class="flow-body">
+        <div class="card">
+          <div class="card-title">Payment Execution</div>
+          <p>Call Payment Adapter with validated details. Record transaction ID against invoice. On failure: classify retryable (network) vs terminal (declined). Retry retryable up to 3×, then notify user.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6: Confirm -->
+    <div class="flow-step">
+      <div class="flow-left">
+        <div class="step-badge badge-n">6</div>
+      </div>
+      <div class="flow-body">
+        <div class="card">
+          <div class="card-title">Confirmation &amp; Audit Log</div>
+          <p>Receive payment confirmation (webhook or poll). Update invoice → <strong>paid</strong>. Append immutable audit record: invoice snapshot, extracted fields, approval event, transaction ID, timestamps.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════
+     05 · SYSTEM ARCHITECTURE
+════════════════════════════════════════ -->
+<section id="architecture">
+  <h2 data-icon="🏗️">System Architecture</h2>
+  <p class="muted" style="margin-bottom:14px;">Seven components, each with a single responsibility. The Agent Runtime is the only one that calls others.</p>
+
+  <div class="code-box" style="margin-bottom:14px;">
+<span class="hl3">[Email Provider]</span> ──webhook──▶ <span class="hl">[Webhook Receiver]</span> ──payload──▶ <span class="hl2">[Agent Runtime]</span><br/>
+<span class="hl3">[Cron Scheduler]</span> ──hourly───▶ <span class="hl">[Webhook Receiver]</span><br/>
+<br/>
+<span class="hl2">[Agent Runtime]</span> ──read/write──▶ <span class="hl">[Invoice Store]</span><br/>
+<span class="hl2">[Agent Runtime]</span> ──resolve─────▶ <span class="hl">[Payee Registry]</span><br/>
+<span class="hl2">[Agent Runtime]</span> ──call────────▶ <span class="hl">[Payment Adapter]</span> ──▶ bank / Stripe / Plaid<br/>
+<span class="hl2">[Agent Runtime]</span> ──send────────▶ <span class="hl">[Notification Service]</span> ──▶ user<br/>
+<span class="hl3">[User]</span> ─────────approve/reject──▶ <span class="hl2">[Agent Runtime]</span>  (signed HITL callback)
+  </div>
+
+  <div class="grid-4">
+    <div class="arch-box">
+      <div class="ai">📬</div>
+      <div class="an">Email Provider</div>
+      <div class="at">Gmail · Outlook · IMAP</div>
+      <div class="ad">Source of invoices. Exposes OAuth + Pub/Sub. Read-only access — agent never writes email.</div>
+    </div>
+    <div class="arch-box">
+      <div class="ai">⚡</div>
+      <div class="an">Webhook Receiver</div>
+      <div class="at">HTTP endpoint · Cron adapter</div>
+      <div class="ad">Stateless listener. Validates webhook signature, extracts message ID, enqueues work item for the agent.</div>
+    </div>
+    <div class="arch-box core">
+      <div class="ai">🤖</div>
+      <div class="an">Agent Runtime</div>
+      <div class="at">LLM + Tools (ReAct)</div>
+      <div class="ad">Core reasoning engine. Runs the full loop. Only component that crosses boundaries — calls all others as tools.</div>
+    </div>
+    <div class="arch-box">
+      <div class="ai">🗄️</div>
+      <div class="an">Invoice Store</div>
+      <div class="at">SQLite · encrypted at rest</div>
+      <div class="ad">Persists invoices, status, and audit trail. Local-first; cloud sync is opt-in.</div>
+    </div>
+    <div class="arch-box">
+      <div class="ai">📋</div>
+      <div class="an">Payee Registry</div>
+      <div class="at">Local DB · user-managed</div>
+      <div class="ad">Maps vendor names/aliases → payment destinations. New vendors always escalate to user.</div>
+    </div>
+    <div class="arch-box">
+      <div class="ai">💳</div>
+      <div class="an">Payment Adapter</div>
+      <div class="at">Abstract interface</div>
+      <div class="ad">Wraps any payment rail. Provides idempotent <code>pay()</code> and <code>status()</code>. Concrete impl swapped per region.</div>
+    </div>
+    <div class="arch-box">
+      <div class="ai">🔔</div>
+      <div class="an">Notification Service</div>
+      <div class="at">Email · Push · In-app</div>
+      <div class="ad">Delivers HITL requests and confirmations. Callback URLs are signed to prevent spoofed approvals.</div>
+    </div>
+    <div class="arch-box">
+      <div class="ai">👤</div>
+      <div class="an">User</div>
+      <div class="at">Human in the loop</div>
+      <div class="ad">Approves payments, configures thresholds, manages payees. Timeout on approval = do not pay.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════
+     06 · EVALUATION
+════════════════════════════════════════ -->
+<section id="evaluation">
+  <h2 data-icon="📊">Evaluation</h2>
+  <p class="muted" style="margin-bottom:20px;">
+    Evaluation is not one thing — it's a <strong style="color:#fff">four-layer pyramid</strong> where each layer catches different failure modes.
+    A dataset alone is not sufficient; you need offline evals, shadow mode, and production monitoring working together as a feedback loop.
+  </p>
+
+  <!-- ── Eval Pyramid ── -->
+  <div class="code-box" style="margin-bottom:14px;">
+<span style="color:var(--muted);">                  ▲  harder to catch, closer to real harm</span><br/>
+<span class="hl3">  Layer 4</span>  PRODUCTION MONITORING  ── sample live payments; human spot-check<br/>
+<span class="hl2">  Layer 3</span>  SHADOW MODE            ── full agent, real inbox, read-only; no payments<br/>
+<span class="hl">  Layer 2</span>  INTEGRATION EVALS      ── scripted scenarios end-to-end in staging<br/>
+<span class="hl4">  Layer 1</span>  UNIT EVALS + DATASET   ── component-level, labeled ground truth, runs in CI<br/>
+<span style="color:var(--muted);">                  ▼  cheaper, faster, catches more classes of bug</span>
+  </div>
+
+  <!-- ── Layer 1: Dataset ── -->
+  <div class="card" style="border-color:rgba(104,211,145,.3); margin-bottom:12px;">
+    <div class="card-title" style="color:var(--green);">Layer 1 — Unit Evals &amp; The Dataset</div>
+    <p style="margin-bottom:12px;">
+      Yes — a labeled dataset is best practice and the foundation of the entire eval stack.
+      Without ground truth you cannot know if extraction is correct; you're flying blind every time you change a prompt or model.
+      The dataset's job is to make regressions visible instantly.
+    </p>
+
+    <div class="grid-2" style="margin-top:4px;">
+      <div style="background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:14px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--green);margin-bottom:8px;">How to build it</div>
+        <ul style="color:var(--muted);font-size:12px;padding-left:14px;line-height:1.8;">
+          <li><strong style="color:#fff">Start synthetic</strong> — generate realistic invoices with an LLM. Fast, zero privacy risk, covers known formats immediately. Treat as scaffolding.</li>
+          <li><strong style="color:#fff">Layer in real data</strong> — as users onboard, collect anonymized real invoices (strip PII, keep structure). Real data catches format variation synthetic data misses.</li>
+          <li><strong style="color:#fff">Label with intention</strong> — for each invoice, record the ground-truth answer to every field. The labeling process forces you to define what "correct amount due" actually means (subtotal? tax-included? after credit?). This is spec-writing, not just data work.</li>
+          <li><strong style="color:#fff">Cover edge cases deliberately</strong> — don't rely on random sampling. Curate: multi-line-item PDFs, invoices with no due date, vendor names with typos, reminder emails, amended invoices.</li>
+          <li><strong style="color:#fff">Adversarial slice</strong> — include phishing-style invoices, near-duplicate amounts, intentionally ambiguous layouts. If the eval never sees these, neither will your confidence score.</li>
+          <li><strong style="color:#fff">Version and update</strong> — tag each example with the invoice format version. Update quarterly or when a new vendor format causes a production failure.</li>
+        </ul>
+      </div>
+      <div style="background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:14px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--green);margin-bottom:8px;">Dataset composition target</div>
+        <table style="font-size:12px;width:100%;border-collapse:collapse;">
+          <tr style="border-bottom:1px solid var(--border);">
+            <th style="text-align:left;padding:5px 0;color:var(--muted);font-weight:600;">Slice</th>
+            <th style="text-align:right;padding:5px 0;color:var(--muted);font-weight:600;">% of set</th>
+          </tr>
+          <tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:5px 0;color:var(--text);">Standard PDF invoices (common vendors)</td>
+            <td style="text-align:right;color:var(--green);">35%</td>
+          </tr>
+          <tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:5px 0;color:var(--text);">HTML email invoices</td>
+            <td style="text-align:right;color:var(--green);">20%</td>
+          </tr>
+          <tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:5px 0;color:var(--text);">Plain-text / unusual formats</td>
+            <td style="text-align:right;color:var(--green);">15%</td>
+          </tr>
+          <tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:5px 0;color:var(--text);">Edge cases (no due date, multi-line, amended)</td>
+            <td style="text-align:right;color:var(--warn);">20%</td>
+          </tr>
+          <tr>
+            <td style="padding:5px 0;color:var(--text);">Adversarial (phishing, near-duplicates, decoys)</td>
+            <td style="text-align:right;color:var(--danger);">10%</td>
+          </tr>
+        </table>
+        <div style="margin-top:12px;font-size:12px;color:var(--muted);">
+          Minimum viable: <strong style="color:#fff">50 labeled examples</strong> to start seeing signal.<br/>
+          Production-grade: <strong style="color:#fff">200+</strong>, updated quarterly.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Scoring methods ── -->
+  <div class="card" style="margin-bottom:12px;">
+    <div class="card-title">Scoring Methods — Not All Fields Are Exact-Match</div>
+    <div class="grid-3" style="margin-top:8px;">
+      <div style="background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:12px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--accent);margin-bottom:6px;">Exact match</div>
+        <p style="font-size:12px;color:var(--muted);">Invoice ID, amount (numeric), currency code. Binary pass/fail. Fast, deterministic, runs in CI with zero cost.</p>
+      </div>
+      <div style="background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:12px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--accent2);margin-bottom:6px;">Fuzzy / normalised match</div>
+        <p style="font-size:12px;color:var(--muted);">Vendor name (alias variants, punctuation), due date (format differences). Normalise before comparing — don't penalise "Acme Corp." vs "ACME CORP".</p>
+      </div>
+      <div style="background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:12px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--warn);margin-bottom:6px;">LLM-as-judge</div>
+        <p style="font-size:12px;color:var(--muted);">For ambiguous fields where ground truth is subjective (e.g. "is this the right payable amount?"), use a second LLM call with a strict rubric to score the extraction. Cheaper than human review at scale.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Layer 2 + 3 ── -->
+  <div class="grid-2" style="margin-bottom:12px;">
+    <div class="card">
+      <div class="card-title" style="color:var(--accent);">Layer 2 — Integration Evals (Staging)</div>
+      <p>Scripted end-to-end scenarios run against a staging environment with test bank accounts and a sandboxed email inbox. Covers the full pipeline: trigger → classify → extract → dedup → match → HITL → pay → confirm. Run before every release. Does not require a real inbox or real money.</p>
+    </div>
+    <div class="card">
+      <div class="card-title" style="color:var(--accent2);">Layer 3 — Shadow Mode</div>
+      <p>Run the full agent against the user's real inbox in <strong>read-only mode</strong> — it classifies, extracts, and plans payments but never executes them. Compare its decisions to what the user would have approved. Minimum two weeks before enabling live payments. This is where real-world format distribution is discovered.</p>
+    </div>
+  </div>
+
+  <!-- ── Layer 4 ── -->
+  <div class="card" style="margin-bottom:12px;">
+    <div class="card-title" style="color:var(--warn);">Layer 4 — Production Monitoring &amp; Feedback Loop</div>
+    <p style="margin-bottom:10px;">Once live, production becomes your best eval source. The key is closing the loop back into the dataset.</p>
+    <div class="grid-3">
+      <div style="background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:12px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--warn);margin-bottom:5px;">Spot-check sampling</div>
+        <p style="font-size:12px;color:var(--muted);">5% of auto-approved payments reviewed by a human monthly. Flag any where the agent's extracted data differed from what the human would have done. Add these to the dataset as new examples.</p>
+      </div>
+      <div style="background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:12px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--warn);margin-bottom:5px;">Failure logging</div>
+        <p style="font-size:12px;color:var(--muted);">Every escalation, extraction failure, and user edit to the agent's output is logged. User edits are gold — they reveal exactly where the model was wrong. These become high-value dataset additions.</p>
+      </div>
+      <div style="background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:12px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--warn);margin-bottom:5px;">Drift detection</div>
+        <p style="font-size:12px;color:var(--muted);">Track extraction confidence scores over time. A sustained drop in average confidence signals a new invoice format is circulating that the model hasn't seen. Trigger a dataset update cycle.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Metrics table ── -->
+  <div class="card" style="padding:0;overflow:hidden;margin-bottom:12px;">
+    <table>
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th>What it measures</th>
+          <th>Method</th>
+          <th>Target</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="row-group"><td colspan="4">Layer 1 — Trigger Reliability (CI)</td></tr>
+        <tr>
+          <td class="metric">Webhook delivery rate</td>
+          <td>% of new emails that fire a webhook successfully</td>
+          <td>Compare provider-side sent vs. receiver-side received over 30 days</td>
+          <td class="pass">≥ 99.5%</td>
+        </tr>
+        <tr>
+          <td class="metric">Cron catch rate</td>
+          <td>% of missed webhooks recovered by hourly cron</td>
+          <td>Simulate webhook drops; verify cron picks up within 60 min</td>
+          <td class="pass">100%</td>
+        </tr>
+        <tr>
+          <td class="metric">Agent wake latency p95</td>
+          <td>Time from email received → agent loop started</td>
+          <td>Instrument receiver → agent handoff; measure timestamp delta</td>
+          <td class="pass">&lt; 10 s</td>
+        </tr>
+
+        <tr class="row-group"><td colspan="4">Layer 1 — Extraction Quality (Dataset / CI)</td></tr>
+        <tr>
+          <td class="metric">Field extraction accuracy</td>
+          <td>Correct amount, date, payee vs. labeled ground truth</td>
+          <td>Golden dataset; exact match (amount, ID) + fuzzy (vendor name, date)</td>
+          <td class="pass">≥ 97%</td>
+        </tr>
+        <tr>
+          <td class="metric">Ambiguous field score</td>
+          <td>Correct "amount due" when multiple amount fields present</td>
+          <td>LLM-as-judge with strict rubric against labeled answers</td>
+          <td class="pass">≥ 95%</td>
+        </tr>
+        <tr>
+          <td class="metric">False invoice rate</td>
+          <td>Non-invoices classified as invoices</td>
+          <td>Dataset includes 10% decoy/adversarial emails; measure precision</td>
+          <td class="pass">&lt; 1%</td>
+        </tr>
+        <tr>
+          <td class="metric">Missed invoice rate</td>
+          <td>Real invoices not detected</td>
+          <td>Recall across all invoice slices in dataset</td>
+          <td class="pass">&lt; 0.5%</td>
+        </tr>
+        <tr>
+          <td class="metric">Compact #2 field completeness</td>
+          <td>Post-extraction state object retains all critical fields without loss</td>
+          <td>Run golden dataset; compare every field in <code>InvoiceProcessingState</code> to labeled ground truth — flag any field that is <code>None</code> when it shouldn't be</td>
+          <td class="pass">≥ 99%</td>
+        </tr>
+        <tr>
+          <td class="metric">Compact fidelity — amount</td>
+          <td>Compacted <code>amount_due</code> exactly matches raw LLM output — no float rounding introduced by serialisation</td>
+          <td>Exact Decimal match pre/post compact across all dataset examples</td>
+          <td class="pass">100%</td>
+        </tr>
+
+        <tr class="row-group"><td colspan="4">Layer 2 — Integration &amp; Decision Quality (Staging)</td></tr>
+        <tr>
+          <td class="metric">Duplicate payment rate</td>
+          <td>Same invoice paid twice</td>
+          <td>Inject duplicate emails into staging; verify dedup blocks second payment</td>
+          <td class="pass">0%</td>
+        </tr>
+        <tr>
+          <td class="metric">Correct payee match rate</td>
+          <td>Vendor name → right payment destination</td>
+          <td>Test suite of vendor name aliases vs. payee DB</td>
+          <td class="pass">≥ 99%</td>
+        </tr>
+        <tr>
+          <td class="metric">HITL escalation precision</td>
+          <td>Escalations that genuinely needed human review</td>
+          <td>Replay escalated vs. auto-approved batches; manual audit</td>
+          <td class="pass">≥ 90%</td>
+        </tr>
+
+        <tr class="row-group"><td colspan="4">Layer 3 &amp; 4 — Shadow &amp; Production</td></tr>
+        <tr>
+          <td class="metric">Shadow decision agreement</td>
+          <td>% of shadow-mode decisions user would have approved as-is</td>
+          <td>Compare shadow output to user's actual approval decisions during shadow period</td>
+          <td class="pass">≥ 93%</td>
+        </tr>
+        <tr>
+          <td class="metric">End-to-end success rate</td>
+          <td>Invoice detected → paid correctly</td>
+          <td>Staging (integration) + production sampling</td>
+          <td class="pass">≥ 95%</td>
+        </tr>
+        <tr>
+          <td class="metric">User edit rate</td>
+          <td>% of agent extractions the user corrected before approving</td>
+          <td>Log all edits at the HITL gate; track over time</td>
+          <td class="pass">&lt; 3%</td>
+        </tr>
+        <tr>
+          <td class="metric">Late payment rate</td>
+          <td>Payment executed after due date due to system failure</td>
+          <td>Compare scheduled vs. executed dates in audit log</td>
+          <td class="pass">&lt; 0.1%</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ── CI Gate ── -->
+  <div class="card">
+    <div class="card-title">CI Gate — When Evals Block a Deploy</div>
+    <p style="margin-bottom:10px;">Not all eval failures should block a deploy. Define thresholds per metric:</p>
+    <div class="grid-3">
+      <div style="background:var(--code-bg);border:1px solid rgba(252,129,129,.3);border-radius:8px;padding:12px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--danger);margin-bottom:5px;">Hard block</div>
+        <p style="font-size:12px;color:var(--muted);">Any regression in <strong style="color:#fff">amount extraction accuracy</strong>, <strong style="color:#fff">duplicate payment rate</strong>, <strong style="color:#fff">false invoice rate</strong>, or <strong style="color:#fff">compact fidelity (amount)</strong>. These directly risk wrong payments. Zero tolerance.</p>
+      </div>
+      <div style="background:var(--code-bg);border:1px solid rgba(246,173,85,.3);border-radius:8px;padding:12px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--warn);margin-bottom:5px;">Soft block (review required)</div>
+        <p style="font-size:12px;color:var(--muted);">Payee match rate or HITL precision drops more than 2pp. Requires manual sign-off before deploy but doesn't auto-reject.</p>
+      </div>
+      <div style="background:var(--code-bg);border:1px solid rgba(104,211,145,.3);border-radius:8px;padding:12px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--green);margin-bottom:5px;">Warning only</div>
+        <p style="font-size:12px;color:var(--muted);">Wake latency p95 or cron catch rate changes. Logged and alerted but deploy proceeds. Infra metrics, not correctness metrics.</p>
+      </div>
+    </div>
+  </div>
+
+</section>
+
+<!-- ════════════════════════════════════════
+     07 · AMBIGUITY MAP
+════════════════════════════════════════ -->
+<section id="ambiguity">
+  <h2 data-icon="🗺️">Ambiguity Map &amp; Design Choices</h2>
+  <p class="muted" style="margin-bottom:14px;">Each ambiguity has a chosen resolution and a reason it was decided that way.</p>
+
+  <div class="grid-3">
+
+    <div class="amb-card">
+      <div class="amb-q">Which email = "latest invoice" per vendor?</div>
+      <div class="amb-p">Vendors send reminders, corrections, partials. "Latest" is ambiguous.</div>
+      <div class="amb-choice">
+        <strong>Latest by invoice issue date in body, not email received date.</strong>
+        Tie-break: highest invoice ID (numeric) or highest amount.
+      </div>
+      <div class="amb-why">Why: received date reflects delivery lag, not billing intent. Issue date is the authoritative billing timestamp.</div>
+    </div>
+
+    <div class="amb-card">
+      <div class="amb-q">Auto-pay or always ask?</div>
+      <div class="amb-p">Full automation is convenient but risky. Full HITL removes automation value.</div>
+      <div class="amb-choice">
+        <strong>Tiered trust model.</strong>
+        New payee → always ask. Known payee + amount &lt; threshold → auto-approve. Above threshold → ask.
+      </div>
+      <div class="amb-why">Why: balances convenience with safety. Trust is earned incrementally; threshold is user-configurable.</div>
+    </div>
+
+    <div class="amb-card">
+      <div class="amb-q">What if extraction confidence is low?</div>
+      <div class="amb-p">LLM may be uncertain about amount or date. Silently proceeding risks wrong payment.</div>
+      <div class="amb-choice">
+        <strong>Hard confidence floor: &lt; 0.85 on amount or payee → escalate with raw text highlighted.</strong>
+      </div>
+      <div class="amb-why">Why: cost of one wrong payment far exceeds cost of many manual reviews. Fail safe, not fail silent.</div>
+    </div>
+
+    <div class="amb-card">
+      <div class="amb-q">Push webhook vs. polling?</div>
+      <div class="amb-p">Push is real-time but provider-specific. Polling is simple but adds latency.</div>
+      <div class="amb-choice">
+        <strong>Push webhook as primary trigger; hourly cron as fallback.</strong>
+      </div>
+      <div class="amb-why">Why: invoices can arrive with tight due dates. Push is near-instant. Cron prevents silent misses without the overhead of polling-as-primary.</div>
+    </div>
+
+    <div class="amb-card">
+      <div class="amb-q">Multi-currency support?</div>
+      <div class="amb-p">Foreign-currency invoices — converting silently could cause over/under payment.</div>
+      <div class="amb-choice">
+        <strong>v1: single home currency only. Foreign-currency invoices escalate to user.</strong>
+      </div>
+      <div class="amb-why">Why: FX conversion adds compliance and UX complexity. Deferred to v2 with explicit FX confirmation flow.</div>
+    </div>
+
+    <div class="amb-card">
+      <div class="amb-q">What payment API?</div>
+      <div class="amb-p">Open banking, Stripe, Plaid — different coverage, latency, cost per region.</div>
+      <div class="amb-choice">
+        <strong>Abstract PaymentAdapter interface. v1 ships one concrete implementation.</strong>
+      </div>
+      <div class="amb-why">Why: avoids provider lock-in. Interface isolates the agent from payment rail churn. Easy to swap per user region.</div>
+    </div>
+
+    <div class="amb-card">
+      <div class="amb-q">Partial payments / payment plans?</div>
+      <div class="amb-p">Some vendors offer installments; full amount may exceed budget.</div>
+      <div class="amb-choice">
+        <strong>Out of scope v1. Always pay full amount due. Installment invoices escalate.</strong>
+      </div>
+      <div class="amb-why">Why: partial payment logic requires intent tracking across pay cycles — too complex before the core is validated.</div>
+    </div>
+
+    <div class="amb-card">
+      <div class="amb-q">Where to store invoice &amp; payment data?</div>
+      <div class="amb-p">Cloud DB is accessible but holds sensitive financial data. Local is private but hard to sync.</div>
+      <div class="amb-choice">
+        <strong>Encrypted local-first DB (SQLite + envelope encryption). Cloud sync opt-in.</strong>
+      </div>
+      <div class="amb-why">Why: financial data is high-sensitivity. Local-first minimises exposure. Cloud adds value later once trust is established.</div>
+    </div>
+
+    <div class="amb-card">
+      <div class="amb-q">What state does the agent carry between steps within one loop?</div>
+      <div class="amb-p">Raw email body + PDF text can be thousands of tokens. Passing full context to every downstream step is wasteful and a latent context-window failure mode.</div>
+      <div class="amb-choice">
+        <strong>Structured <code>InvoiceProcessingState</code> object — compacted after each step.</strong>
+        Raw content is stripped from active context after each ⬦ COMPACT checkpoint; the state object is the only thing passed forward. Raw data is preserved in the audit log.
+      </div>
+      <div class="amb-why">Why: each step only needs the fields it uses. Compaction makes input explicit and testable, prevents token bloat on large PDFs, and the state object doubles as the audit record format.</div>
+    </div>
+
+    <div class="amb-card">
+      <div class="amb-q">What if the user ignores the approval notification?</div>
+      <div class="amb-p">Silent timeout could mean "fine to pay" or "missed the alert." Either default is risky.</div>
+      <div class="amb-choice">
+        <strong>Timeout = do NOT pay. Re-notify once. No second response → flag as overdue-risk, stop.</strong>
+      </div>
+      <div class="amb-why">Why: paying without explicit consent is higher risk than a late payment. User opted in to be the decision-maker.</div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════
+     08 · KEY RISKS
+════════════════════════════════════════ -->
+<section id="risks">
+  <h2 data-icon="⚠️">Key Risks</h2>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span class="risk risk-h">High</span> Wrong payment amount</div>
+      <p>LLM misreads "subtotal" as "amount due." Mitigation: field-level confidence thresholds + HITL gate.</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="risk risk-h">High</span> Phishing invoice email</div>
+      <p>Attacker spoofs a known vendor to redirect payment. Mitigation: DKIM/SPF validation, payee whitelist, new-payee always-escalate rule.</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="risk risk-m">Med</span> Duplicate payment</div>
+      <p>Same invoice received twice (reminder + original). Mitigation: invoice-ID dedup + idempotency key on payment API call.</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="risk risk-m">Med</span> Webhook delivery failure</div>
+      <p>Provider drops webhooks silently. Mitigation: hourly cron fallback + alert when delivery rate drops below 99%.</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="risk risk-m">Med</span> Stale payee mapping</div>
+      <p>Vendor changes bank details. Mitigation: flag when invoice payment reference differs from stored record; periodic re-validation prompt.</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="risk risk-l">Low</span> Payment API failure</div>
+      <p>Transaction declined or times out. Mitigation: classify retryable vs. terminal; retry retryable up to 3×; always surface to user.</p>
+    </div>
+  </div>
+</section>
+
+<hr/>
+<p class="muted" style="text-align:center;font-size:12px;">Pay Me On Time · Requirements v2 · 2026</p>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,8 @@
+.claude
+.pytest_cache
+.venv
+
+__pycache__
+.vscode
+
+.env

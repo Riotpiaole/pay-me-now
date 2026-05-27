@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pay Me On Time — Implementation Plan</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2a2d3e;
+      --accent: #7c6af7;
+      --accent2: #4fd1c5;
+      --warn: #f6ad55;
+      --danger: #fc8181;
+      --green: #68d391;
+      --text: #e2e8f0;
+      --muted: #718096;
+      --code-bg: #12151f;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg); color: var(--text);
+      font-size: 14px; line-height: 1.65; padding: 40px 24px;
+    }
+    .container { max-width: 980px; margin: 0 auto; }
+
+    /* Header */
+    header { margin-bottom: 36px; border-bottom: 1px solid var(--border); padding-bottom: 24px; }
+    header h1 { font-size: 28px; font-weight: 700; color: #fff; letter-spacing: -.5px; }
+    .tag {
+      display: inline-block; font-size: 11px; font-weight: 600;
+      padding: 2px 9px; border-radius: 4px; margin-right: 5px;
+      letter-spacing: .05em; text-transform: uppercase;
+    }
+    .tag-green  { background: rgba(104,211,145,.2); color: var(--green); }
+    .tag-purple { background: rgba(124,106,247,.2); color: var(--accent); }
+    .tag-teal   { background: rgba(79,209,197,.15); color: var(--accent2); }
+    .tag-warn   { background: rgba(246,173,85,.15); color: var(--warn); }
+
+    /* TOC */
+    .toc {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 20px; margin-bottom: 40px;
+      display: flex; flex-wrap: wrap; gap: 6px 22px;
+    }
+    .toc a { font-size: 12px; color: var(--muted); text-decoration: none; display: flex; align-items: center; gap: 5px; }
+    .toc a:hover { color: var(--accent2); }
+    .toc .n { color: var(--accent); font-weight: 600; }
+
+    /* Section */
+    section { margin-bottom: 48px; }
+    h2 { font-size: 17px; font-weight: 600; color: #fff; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+    h2::before { content: attr(data-icon); font-size: 16px; }
+
+    /* Cards */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px 20px; margin-bottom: 12px;
+    }
+    .card:last-child { margin-bottom: 0; }
+    .card-title { font-weight: 600; color: #fff; font-size: 14px; margin-bottom: 6px; }
+    .card p, .card ul, .card ol { color: var(--muted); font-size: 13px; }
+    .card ul, .card ol { padding-left: 16px; }
+    .card ul li, .card ol li { margin-bottom: 3px; }
+
+    /* Grids */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    @media (max-width: 700px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    /* Code box */
+    .code-box {
+      background: var(--code-bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px 20px;
+      font-family: "SF Mono", Menlo, monospace; font-size: 12px;
+      color: var(--muted); line-height: 1.9; overflow-x: auto;
+    }
+    .hl  { color: var(--accent); }
+    .hl2 { color: var(--accent2); }
+    .hl3 { color: var(--warn); }
+    .hl4 { color: var(--green); }
+    .hld { color: var(--danger); }
+    code { font-family: "SF Mono", Menlo, monospace; font-size: 12px; color: var(--accent2); background: var(--code-bg); padding: 1px 5px; border-radius: 3px; }
+
+    /* Phase block */
+    .phase {
+      border: 1px solid var(--border); border-radius: 12px;
+      overflow: hidden; margin-bottom: 24px;
+    }
+    .phase-header {
+      display: flex; align-items: center; gap: 14px;
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,.02);
+    }
+    .phase-num {
+      width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 13px;
+    }
+    .phase-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+    .phase-section-label {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .08em; color: var(--muted); margin-bottom: 6px;
+    }
+    .sub-card {
+      background: var(--code-bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 14px 16px;
+    }
+    .sub-card-title { font-size: 12px; font-weight: 700; color: #fff; margin-bottom: 5px; }
+    .sub-card p, .sub-card ul { font-size: 12px; color: var(--muted); }
+    .sub-card ul { padding-left: 14px; }
+    .sub-card ul li { margin-bottom: 2px; }
+
+    /* Test badges */
+    .test-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 600; padding: 2px 8px;
+      border-radius: 4px; margin-right: 5px; margin-bottom: 4px;
+      text-transform: uppercase; letter-spacing: .05em;
+    }
+    .tb-api      { background: rgba(124,106,247,.2); color: var(--accent); border: 1px solid rgba(124,106,247,.3); }
+    .tb-browser  { background: rgba(79,209,197,.15); color: var(--accent2); border: 1px solid rgba(79,209,197,.25); }
+    .tb-unit     { background: rgba(104,211,145,.15); color: var(--green); border: 1px solid rgba(104,211,145,.25); }
+    .tb-eval     { background: rgba(246,173,85,.15); color: var(--warn); border: 1px solid rgba(246,173,85,.25); }
+
+    /* Status pills */
+    .pill {
+      display: inline-block; font-size: 10px; font-weight: 700;
+      padding: 2px 8px; border-radius: 10px; text-transform: uppercase; letter-spacing: .05em;
+    }
+    .pill-go    { background: rgba(104,211,145,.15); color: var(--green); }
+    .pill-warn  { background: rgba(246,173,85,.15); color: var(--warn); }
+    .pill-block { background: rgba(252,129,129,.15); color: var(--danger); }
+
+    /* Risk / effort tags */
+    .effort { display: inline-block; font-size: 11px; color: var(--muted); }
+
+    /* Dividers */
+    hr { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
+    .muted { color: var(--muted); font-size: 13px; }
+
+    /* Test strategy diagram */
+    .test-pyramid {
+      display: flex; flex-direction: column; align-items: center; gap: 0;
+      background: var(--code-bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 24px; margin-bottom: 14px;
+    }
+    .pyr-row {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; padding: 10px 16px; border-radius: 6px; margin-bottom: 4px;
+      gap: 12px;
+    }
+    .pyr-row .pl { font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .pyr-row .pm { font-size: 12px; color: var(--muted); flex: 1; }
+    .pyr-row .pr { font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .pyr-1 { background: rgba(104,211,145,.08); border: 1px solid rgba(104,211,145,.2); }
+    .pyr-2 { background: rgba(124,106,247,.08); border: 1px solid rgba(124,106,247,.2); }
+    .pyr-3 { background: rgba(79,209,197,.08); border: 1px solid rgba(79,209,197,.2); }
+    .pyr-4 { background: rgba(246,173,85,.08); border: 1px solid rgba(246,173,85,.2); }
+
+    /* Folder tree */
+    .tree {
+      background: var(--code-bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px 20px;
+      font-family: "SF Mono", Menlo, monospace; font-size: 12px;
+      color: var(--muted); line-height: 2;
+    }
+    .tree .dir  { color: var(--accent2); }
+    .tree .file { color: var(--text); }
+    .tree .cmt  { color: var(--muted); }
+
+    /* Timeline / phase colors */
+    .p0 .phase-num { background: rgba(113,128,150,.2); border: 1.5px solid var(--muted);  color: var(--muted); }
+    .p0 .phase-header { border-color: rgba(113,128,150,.3); }
+    .p1 .phase-num { background: rgba(104,211,145,.15); border: 1.5px solid var(--green); color: var(--green); }
+    .p1 .phase-header { border-color: rgba(104,211,145,.2); }
+    .p2 .phase-num { background: rgba(124,106,247,.2); border: 1.5px solid var(--accent); color: var(--accent); }
+    .p2 .phase-header { border-color: rgba(124,106,247,.2); }
+    .p3 .phase-num { background: rgba(79,209,197,.15); border: 1.5px solid var(--accent2); color: var(--accent2); }
+    .p3 .phase-header { border-color: rgba(79,209,197,.2); }
+    .p4 .phase-num { background: rgba(246,173,85,.15); border: 1.5px solid var(--warn); color: var(--warn); }
+    .p4 .phase-header { border-color: rgba(246,173,85,.2); }
+    .p5 .phase-num { background: rgba(252,129,129,.15); border: 1.5px solid var(--danger); color: var(--danger); }
+    .p5 .phase-header { border-color: rgba(252,129,129,.2); }
+    .p6 .phase-num { background: rgba(104,211,145,.2); border: 1.5px solid var(--green); color: var(--green); }
+    .p6 .phase-header { border-color: rgba(104,211,145,.2); }
+  </style>
+</head>
+<body>
+<div class="container">
+
+<!-- HEADER -->
+<header>
+  <h1>Pay Me On Time — Implementation Plan</h1>
+  <p style="margin-top:8px;">
+    <span class="tag tag-green">v1</span>
+    <span class="tag tag-purple">Implementation</span>
+    <span class="tag tag-teal">Integration-First</span>
+    <span class="tag tag-warn">Draft · 2026</span>
+  </p>
+  <p class="muted" style="margin-top:10px;">
+    Build in 7 phases. Each phase ships with real API integration tests and browser automation (Playwright) before the next phase starts. No mocks in the integration test layer.
+  </p>
+</header>
+
+<!-- TOC -->
+<nav class="toc">
+  <a href="#philosophy"><span class="n">01</span> Test Philosophy</a>
+  <a href="#stack"><span class="n">02</span> Tech Stack</a>
+  <a href="#structure"><span class="n">03</span> Project Structure</a>
+  <a href="#phases"><span class="n">04</span> Phases</a>
+  <a href="#ci"><span class="n">05</span> CI Pipeline</a>
+  <a href="#gate"><span class="n">06</span> Phase Gate Checklist</a>
+</nav>
+
+<!-- ══════════════════════════════════
+     01 · TEST PHILOSOPHY
+══════════════════════════════════ -->
+<section id="philosophy">
+  <h2 data-icon="🧪">Test Philosophy</h2>
+  <p class="muted" style="margin-bottom:16px;">
+    The guiding principle: <strong style="color:#fff">test against real APIs from day one</strong>.
+    Mocks lie — they pass when the real integration has broken.
+    Every phase must have a green real-API test before moving forward.
+  </p>
+
+  <div class="test-pyramid">
+    <div class="pyr-row pyr-4">
+      <span class="pl" style="color:var(--warn);">🌐 Browser (Playwright)</span>
+      <span class="pm">Automate OAuth flows, HITL approve/reject UI, end-to-end user journey in a real browser</span>
+      <span class="pr" style="color:var(--warn);">Slow · few · high value</span>
+    </div>
+    <div class="pyr-row pyr-3">
+      <span class="pl" style="color:var(--accent2);">🔌 Real API Integration</span>
+      <span class="pm">Call live Gmail API, Claude API, Stripe test-mode — no mocks, real credentials, test accounts</span>
+      <span class="pr" style="color:var(--accent2);">Medium · per component</span>
+    </div>
+    <div class="pyr-row pyr-2">
+      <span class="pl" style="color:var(--accent);">📋 Eval Harness</span>
+      <span class="pm">Golden dataset (50+ labeled invoices) run through real LLM extraction — measures accuracy regression</span>
+      <span class="pr" style="color:var(--accent);">Runs on prompt/model change</span>
+    </div>
+    <div class="pyr-row pyr-1">
+      <span class="pl" style="color:var(--green);">⚡ Unit Tests</span>
+      <span class="pm">Pure logic: dedup rules, payee matching, date parsing, confidence thresholds</span>
+      <span class="pr" style="color:var(--green);">Fast · many · run always</span>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="sub-card">
+      <div class="sub-card-title">Why real APIs, not mocks?</div>
+      <p>Mocks replicate your assumptions, not the real system. Gmail's webhook format, Claude's response schema, Stripe's error codes — these all have edge cases mocks hide. Real tests catch real breakage.</p>
+    </div>
+    <div class="sub-card">
+      <div class="sub-card-title">Why Playwright over Selenium?</div>
+      <p>Playwright handles Google OAuth redirects, cookie consent, and modern SPAs without the flakiness of older Selenium drivers. It also has built-in network interception to capture tokens from OAuth flows without fragile CSS selectors. Selenium is viable but Playwright is the lower-friction choice in 2026.</p>
+    </div>
+    <div class="sub-card">
+      <div class="sub-card-title">Test accounts strategy</div>
+      <p>Dedicated test Gmail account (not personal). Stripe test-mode keys. Claude API on a separate project. All credentials in <code>.env.test</code>, never committed. Test account inbox is reset between test runs via the Gmail API.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════
+     02 · TECH STACK
+══════════════════════════════════ -->
+<section id="stack">
+  <h2 data-icon="🛠️">Tech Stack</h2>
+  <div class="grid-2">
+
+    <div class="card">
+      <div class="card-title">Core Agent</div>
+      <ul>
+        <li><strong>Language:</strong> Python 3.12+</li>
+        <li><strong>Agent SDK:</strong> Claude API (Anthropic) — tool-use for extraction</li>
+        <li><strong>Email:</strong> Gmail API (googleapis) + Google Pub/Sub webhooks</li>
+        <li><strong>Storage:</strong> SQLite via <code>sqlite3</code> + <code>cryptography</code> (envelope encryption)</li>
+        <li><strong>Payment:</strong> Stripe Python SDK (test mode for v1)</li>
+        <li><strong>Notifications:</strong> SendGrid or SMTP for approval emails</li>
+        <li><strong>Scheduler:</strong> APScheduler or system cron for hourly fallback</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Testing</div>
+      <ul>
+        <li><strong>Unit + Integration:</strong> <code>pytest</code> + <code>pytest-asyncio</code></li>
+        <li><strong>Browser automation:</strong> <code>playwright</code> (Python bindings)</li>
+        <li><strong>Eval harness:</strong> Custom pytest fixture over golden dataset</li>
+        <li><strong>Env management:</strong> <code>python-dotenv</code> — <code>.env.test</code> for test creds</li>
+        <li><strong>CI:</strong> GitHub Actions — matrix of unit / integration / browser</li>
+        <li><strong>Coverage:</strong> <code>pytest-cov</code> — 80% floor on core logic</li>
+        <li><strong>Fixtures:</strong> Real invoice PDFs + HTML checked into <code>tests/fixtures/</code></li>
+      </ul>
+    </div>
+
+  </div>
+
+  <div class="card" style="margin-top:0;">
+    <div class="card-title">Why Stripe test-mode for payment integration tests?</div>
+    <p>Stripe's test mode provides real API infrastructure (same endpoints, same auth, same error codes) but settles no money. You can trigger declines, network errors, and idempotency scenarios with special test card numbers. This is the gold standard for "real API, no real money" payment testing.</p>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════
+     03 · PROJECT STRUCTURE
+══════════════════════════════════ -->
+<section id="structure">
+  <h2 data-icon="📁">Project Structure</h2>
+  <div class="tree">
+<span class="dir">pay-me-on-time/</span><br/>
+├── <span class="dir">src/</span><br/>
+│   ├── <span class="dir">agent/</span>          <span class="cmt"># ReAct loop, orchestration</span><br/>
+│   │   └── <span class="file">state.py</span>    <span class="cmt"># InvoiceProcessingState — compact state object passed between steps</span><br/>
+│   ├── <span class="dir">trigger/</span>         <span class="cmt"># Webhook receiver + cron fallback</span><br/>
+│   ├── <span class="dir">extraction/</span>      <span class="cmt"># LLM invoice extraction tool</span><br/>
+│   ├── <span class="dir">store/</span>           <span class="cmt"># Invoice store (SQLite)</span><br/>
+│   ├── <span class="dir">payees/</span>          <span class="cmt"># Payee registry + matching</span><br/>
+│   ├── <span class="dir">payment/</span>         <span class="cmt"># PaymentAdapter interface + Stripe impl</span><br/>
+│   └── <span class="dir">notifications/</span>   <span class="cmt"># HITL notification + callback handler</span><br/>
+│<br/>
+├── <span class="dir">tests/</span><br/>
+│   ├── <span class="dir">unit/</span>            <span class="cmt"># Pure logic — no I/O</span><br/>
+│   │   └── <span class="file">test_state_compaction.py</span>  <span class="cmt"># Compact checkpoint correctness tests</span><br/>
+│   ├── <span class="dir">integration/</span>     <span class="cmt"># Real API tests (marked @pytest.mark.integration)</span><br/>
+│   │   ├── <span class="file">test_gmail_webhook.py</span><br/>
+│   │   ├── <span class="file">test_extraction_real_api.py</span><br/>
+│   │   ├── <span class="file">test_payment_stripe_testmode.py</span><br/>
+│   │   └── <span class="file">test_notification_hitl.py</span><br/>
+│   ├── <span class="dir">browser/</span>         <span class="cmt"># Playwright tests (marked @pytest.mark.browser)</span><br/>
+│   │   ├── <span class="file">test_oauth_flow.py</span><br/>
+│   │   ├── <span class="file">test_hitl_approval_ui.py</span><br/>
+│   │   └── <span class="file">test_e2e_full_journey.py</span><br/>
+│   ├── <span class="dir">eval/</span>            <span class="cmt"># Golden dataset eval harness</span><br/>
+│   │   ├── <span class="file">test_extraction_golden.py</span><br/>
+│   │   └── <span class="dir">fixtures/</span>      <span class="cmt"># 50+ labeled invoice PDFs + HTML</span><br/>
+│   └── <span class="file">conftest.py</span>      <span class="cmt"># Shared fixtures, env setup, test account reset</span><br/>
+│<br/>
+├── <span class="file">.env.test</span>           <span class="cmt"># Test credentials — never committed</span><br/>
+├── <span class="file">requirements.html</span>    <span class="cmt"># Requirements doc</span><br/>
+└── <span class="file">implementation-plan.html</span>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════
+     04 · PHASES
+══════════════════════════════════ -->
+<section id="phases">
+  <h2 data-icon="🏗️">Build Phases</h2>
+  <p class="muted" style="margin-bottom:20px;">Each phase ends with a <strong style="color:#fff">green gate</strong> — all tests for that phase must pass before the next phase starts. No phase is "done" until its integration test and browser test are green.</p>
+
+  <!-- ── PHASE 0 ── -->
+  <div class="phase p0">
+    <div class="phase-header">
+      <div class="phase-num">P0</div>
+      <div>
+        <div style="font-weight:700;color:#fff;font-size:15px;">Project Scaffold &amp; Test Infrastructure</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">Estimated effort: 1–2 days &nbsp;·&nbsp; No deliverable feature — only tooling</div>
+      </div>
+    </div>
+    <div class="phase-body">
+      <div>
+        <div class="phase-section-label">What to build</div>
+        <div class="grid-2">
+          <div class="sub-card">
+            <div class="sub-card-title">Repository &amp; environments</div>
+            <ul>
+              <li>Create <code>pay-me-on-time/</code> repo structure above</li>
+              <li>Python 3.12 virtualenv, <code>requirements.txt</code></li>
+              <li><code>.env.test</code> template (keys listed, values empty — committed), actual file in <code>.gitignore</code></li>
+              <li>Dedicated test Gmail account + test Stripe account + test Claude API project created manually</li>
+            </ul>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">Test runner setup</div>
+            <ul>
+              <li><code>pytest.ini</code> with markers: <code>unit</code>, <code>integration</code>, <code>browser</code>, <code>eval</code></li>
+              <li>Playwright install: <code>playwright install chromium</code></li>
+              <li><code>conftest.py</code>: load <code>.env.test</code>, Gmail inbox reset fixture</li>
+              <li>Smoke test: <code>test_infra_smoke.py</code> — assert all env vars present, all APIs reachable</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="phase-section-label">Gate test</div>
+        <span class="test-badge tb-api">Real API</span>
+        <div class="sub-card" style="margin-top:6px;">
+          <div class="sub-card-title">test_infra_smoke.py</div>
+          <ul>
+            <li>Assert Gmail API credential is valid (list labels endpoint)</li>
+            <li>Assert Claude API key is valid (small completion call)</li>
+            <li>Assert Stripe test-mode key is valid (list products endpoint)</li>
+            <li>Assert Playwright can launch Chromium and load a URL</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PHASE 1 ── -->
+  <div class="phase p1">
+    <div class="phase-header">
+      <div class="phase-num">P1</div>
+      <div>
+        <div style="font-weight:700;color:#fff;font-size:15px;">Trigger — Gmail Webhook &amp; OAuth</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">Estimated effort: 3–4 days</div>
+      </div>
+    </div>
+    <div class="phase-body">
+      <div>
+        <div class="phase-section-label">What to build</div>
+        <div class="grid-2">
+          <div class="sub-card">
+            <div class="sub-card-title">Webhook receiver</div>
+            <ul>
+              <li>Lightweight HTTP server (FastAPI or Flask) that accepts Gmail Pub/Sub push notifications</li>
+              <li>Validate webhook signature (HMAC or Google-signed JWT)</li>
+              <li>Extract <code>message_id</code>, fetch full email via Gmail API</li>
+              <li>Enqueue message payload to internal queue (simple in-memory or SQLite queue)</li>
+            </ul>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">OAuth + cron fallback</div>
+            <ul>
+              <li>Gmail OAuth 2.0 flow — store refresh token securely</li>
+              <li>Hourly cron job: query Gmail for emails since <code>last_checked_at</code></li>
+              <li>Dedup: skip message IDs already enqueued</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="phase-section-label">Tests</div>
+        <div style="margin-bottom:8px;">
+          <span class="test-badge tb-browser">Playwright</span>
+          <span class="test-badge tb-api">Real API</span>
+        </div>
+        <div class="grid-2">
+          <div class="sub-card">
+            <div class="sub-card-title">test_oauth_flow.py (Playwright)</div>
+            <p style="margin-bottom:6px;">Automate the Gmail OAuth consent screen. Why browser? OAuth redirects through Google's login UI — cannot be done without a real browser session.</p>
+            <ul>
+              <li>Launch Chromium, navigate to OAuth URL</li>
+              <li>Fill test account credentials (from <code>.env.test</code>)</li>
+              <li>Click "Allow" on consent screen</li>
+              <li>Intercept the redirect, capture auth code</li>
+              <li>Assert refresh token is exchanged and stored</li>
+            </ul>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">test_gmail_webhook.py (Real API)</div>
+            <ul>
+              <li>Send a real email to test inbox using Gmail API (<code>users.messages.send</code>)</li>
+              <li>Start the webhook receiver locally (or use ngrok for Pub/Sub delivery)</li>
+              <li>Assert webhook fires within 10 seconds</li>
+              <li>Assert message payload contains correct <code>message_id</code></li>
+              <li>Test cron fallback: disable webhook, send email, assert cron picks it up within 65 seconds</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PHASE 2 ── -->
+  <div class="phase p2">
+    <div class="phase-header">
+      <div class="phase-num">P2</div>
+      <div>
+        <div style="font-weight:700;color:#fff;font-size:15px;">Invoice Classification &amp; Extraction</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">Estimated effort: 4–5 days &nbsp;·&nbsp; Most LLM prompt work lives here</div>
+      </div>
+    </div>
+    <div class="phase-body">
+      <div>
+        <div class="phase-section-label">What to build</div>
+        <div class="grid-2">
+          <div class="sub-card">
+            <div class="sub-card-title">Classifier</div>
+            <ul>
+              <li>Rule-based pre-filter: sender domain allowlist, subject keywords, attachment types — runs before LLM to reduce cost</li>
+              <li>LLM fallback: if rules are inconclusive, ask Claude to classify</li>
+              <li>Returns: <code>is_invoice: bool</code>, <code>confidence: float</code></li>
+            </ul>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">Extractor (LLM Tool)</div>
+            <ul>
+              <li>Claude tool-use call: structured output with <code>vendor</code>, <code>invoice_id</code>, <code>amount_due</code>, <code>currency</code>, <code>due_date</code>, <code>payment_ref</code></li>
+              <li>Per-field confidence score</li>
+              <li>PDF → text extraction via <code>pdfplumber</code> before LLM call</li>
+              <li>Retry with broader prompt if confidence &lt; 0.85 on critical fields</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="phase-section-label">⬦ Compact #1 &amp; #2 — produced at end of this phase</div>
+        <div class="sub-card" style="border-color:rgba(246,173,85,.3);">
+          <div class="sub-card-title" style="color:var(--warn);">InvoiceProcessingState after P2</div>
+          <p style="margin-bottom:6px;">After classification and extraction complete, populate the state object and discard all raw content from the active context:</p>
+          <ul>
+            <li><strong>Compact #1</strong> (post-classify): <code>message_id</code>, <code>is_invoice</code>, <code>sender_domain</code>, <code>attachment_types</code> — raw email body discarded</li>
+            <li><strong>Compact #2</strong> (post-extract): <code>vendor</code>, <code>invoice_id</code>, <code>amount_due</code> (Decimal), <code>currency</code>, <code>due_date</code>, <code>payment_ref</code>, <code>confidence{}</code> — full LLM response + PDF text discarded</li>
+            <li>If any required field is <code>None</code> and confidence &lt; 0.85, set <code>escalation_reason</code> and stop — do not proceed to P3</li>
+          </ul>
+        </div>
+      </div>
+      <div>
+        <div class="phase-section-label">Tests</div>
+        <div style="margin-bottom:8px;">
+          <span class="test-badge tb-api">Real API</span>
+          <span class="test-badge tb-eval">Eval Harness</span>
+          <span class="test-badge tb-unit">Unit</span>
+        </div>
+        <div class="grid-3">
+          <div class="sub-card">
+            <div class="sub-card-title">test_extraction_real_api.py</div>
+            <ul>
+              <li>Send 5 known invoices (PDF + HTML) to real Claude API</li>
+              <li>Assert extracted <code>amount_due</code> exactly matches ground truth</li>
+              <li>Assert <code>due_date</code> normalised to ISO 8601</li>
+              <li>Assert low-confidence flag fires on an intentionally ambiguous invoice</li>
+            </ul>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">test_extraction_golden.py (Eval)</div>
+            <ul>
+              <li>Run all 50+ labeled fixtures through extractor</li>
+              <li>Assert overall field accuracy ≥ 97%</li>
+              <li>Assert adversarial slice doesn't cause overpayment (amount extracted ≤ labeled amount)</li>
+              <li>Output a per-field accuracy report — CI artifact</li>
+            </ul>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">test_classifier_unit.py</div>
+            <ul>
+              <li>Rule-based filter: assert marketing emails, newsletters, spam are filtered before LLM call</li>
+              <li>Assert cost metric: &lt;20% of emails reach LLM classifier</li>
+            </ul>
+          </div>
+        </div>
+        <div class="sub-card" style="margin-top:10px; border-color:rgba(246,173,85,.3);">
+          <div class="sub-card-title" style="color:var(--warn);">test_state_compaction.py <span class="test-badge tb-unit" style="vertical-align:middle;">Unit</span></div>
+          <ul>
+            <li>After extraction: assert raw PDF text is <strong>not</strong> present in the <code>InvoiceProcessingState</code> object</li>
+            <li>Assert all required fields are present or explicitly <code>None</code> — no missing keys</li>
+            <li>Assert <code>confidence</code> dict has an entry for every extractable field</li>
+            <li>Assert <code>amount_due</code> is <code>Decimal</code>, not <code>float</code> — no precision loss from serialisation</li>
+            <li>Assert Compact #2 <code>amount_due</code> exactly matches raw LLM output value pre-compact (100% fidelity)</li>
+            <li>Simulate a missing <code>vendor</code> field → assert <code>escalation_reason</code> is set and downstream steps are blocked</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PHASE 3 ── -->
+  <div class="phase p3">
+    <div class="phase-header">
+      <div class="phase-num">P3</div>
+      <div>
+        <div style="font-weight:700;color:#fff;font-size:15px;">Invoice Store &amp; Deduplication</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">Estimated effort: 2–3 days</div>
+      </div>
+    </div>
+    <div class="phase-body">
+      <div>
+        <div class="phase-section-label">What to build</div>
+        <div class="grid-2">
+          <div class="sub-card">
+            <div class="sub-card-title">Invoice Store (SQLite)</div>
+            <ul>
+              <li>Schema: <code>invoices</code> table — id, vendor, amount, currency, due_date, status, raw_snapshot, created_at</li>
+              <li>Envelope encryption on raw_snapshot field using <code>cryptography.fernet</code></li>
+              <li>Indexes on <code>(vendor, invoice_id)</code> for dedup lookup</li>
+              <li>Immutable audit log table — append-only, no updates</li>
+            </ul>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">Deduplication logic</div>
+            <ul>
+              <li>Check by <code>invoice_id</code> first (exact match)</li>
+              <li>Check by <code>(vendor, amount, due_date)</code> fuzzy match as fallback</li>
+              <li>"Latest invoice" resolution: compare <code>issue_date</code> from extracted fields, not received date</li>
+              <li>Supersede older unpaid invoices from same vendor</li>
+            </ul>
+          </div>
+        </div>
+        <div class="sub-card" style="margin-top:10px; border-color:rgba(246,173,85,.3);">
+          <div class="sub-card-title" style="color:var(--warn);">⬦ Compact #3 — produced at end of P3</div>
+          <p>After dedup check and payee lookup, update state and discard DB query results from context: set <code>dedup_status</code> (<code>new</code> / <code>duplicate</code> / <code>superseded</code>), <code>payee_id</code>, <code>payment_date</code>, and <code>escalation_reason</code> if vendor unknown. If <code>dedup_status = duplicate</code>, stop immediately.</p>
+        </div>
+      </div>
+      <div>
+        <div class="phase-section-label">Tests</div>
+        <div style="margin-bottom:8px;">
+          <span class="test-badge tb-unit">Unit</span>
+          <span class="test-badge tb-api">Integration</span>
+        </div>
+        <div class="grid-2">
+          <div class="sub-card">
+            <div class="sub-card-title">test_invoice_store.py</div>
+            <ul>
+              <li>Write invoice → read back → assert field equality</li>
+              <li>Assert raw_snapshot is encrypted at rest (raw bytes ≠ plaintext)</li>
+              <li>Assert audit log is append-only (UPDATE is rejected)</li>
+            </ul>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">test_deduplication.py</div>
+            <ul>
+              <li>Insert invoice → insert same invoice ID → assert second insert rejected</li>
+              <li>Insert two invoices same vendor, different dates → assert older marked superseded</li>
+              <li>Insert reminder email (same invoice, later received date) → assert not double-counted</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PHASE 4 ── -->
+  <div class="phase p4">
+    <div class="phase-header">
+      <div class="phase-num">P4</div>
+      <div>
+        <div style="font-weight:700;color:#fff;font-size:15px;">Payee Registry &amp; HITL Gate</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">Estimated effort: 3–4 days &nbsp;·&nbsp; First user-facing interaction</div>
+      </div>
+    </div>
+    <div class="phase-body">
+      <div>
+        <div class="phase-section-label">What to build</div>
+        <div class="grid-2">
+          <div class="sub-card">
+            <div class="sub-card-title">Payee Registry</div>
+            <ul>
+              <li>SQLite table: <code>payees</code> — vendor_name, aliases (JSON array), payment_destination, trust_level, auto_approve_threshold</li>
+              <li>Fuzzy vendor name matching (normalise case, punctuation, common abbreviations)</li>
+              <li>Unknown vendor → triggers HITL escalation before anything else proceeds</li>
+            </ul>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">HITL Notification + Callback</div>
+            <ul>
+              <li>Send approval email with invoice summary + signed approve/reject links</li>
+              <li>Signed token in link prevents spoofing (HMAC with secret, 24h expiry)</li>
+              <li>Callback endpoint: receive user action, update invoice status</li>
+              <li>Timeout handler: if no response in N hours → do not pay, re-notify</li>
+            </ul>
+          </div>
+        </div>
+        <div class="sub-card" style="margin-top:10px; border-color:rgba(246,173,85,.3);">
+          <div class="sub-card-title" style="color:var(--warn);">⬦ Compact #4 — produced at end of P4</div>
+          <p>After approval callback received, update state and discard email thread from context: set <code>approval_status</code>, <code>approved_by</code>, <code>approved_at</code>, <code>amount_confirmed</code>. If <code>approval_status = rejected</code> or <code>timeout</code>, stop — do not proceed to payment.</p>
+        </div>
+      </div>
+      <div>
+        <div class="phase-section-label">Tests</div>
+        <div style="margin-bottom:8px;">
+          <span class="test-badge tb-browser">Playwright</span>
+          <span class="test-badge tb-api">Real API</span>
+          <span class="test-badge tb-unit">Unit</span>
+        </div>
+        <div class="grid-2">
+          <div class="sub-card">
+            <div class="sub-card-title">test_hitl_approval_ui.py (Playwright)</div>
+            <p style="margin-bottom:6px;">Why browser? The approve/reject action happens via a link in a real email opened in a browser. Playwright simulates this end-to-end.</p>
+            <ul>
+              <li>Trigger a HITL notification to test email inbox</li>
+              <li>Playwright opens test inbox (Gmail web UI or local mail catcher)</li>
+              <li>Find the approval email, extract the approve link</li>
+              <li>Navigate to approve URL in browser</li>
+              <li>Assert invoice status updates to <code>approved</code> in the DB</li>
+              <li>Repeat for reject — assert status = <code>rejected</code></li>
+              <li>Test expired token — assert 403 response</li>
+            </ul>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">test_payee_matching.py (Unit)</div>
+            <ul>
+              <li>"Acme Corp." matches "ACME CORP" — assert True</li>
+              <li>Unknown vendor → assert escalation triggered, payment blocked</li>
+              <li>Amount above threshold → assert escalation triggered even for known vendor</li>
+              <li>Amount below threshold, trusted vendor → assert auto-approved</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PHASE 5 ── -->
+  <div class="phase p5">
+    <div class="phase-header">
+      <div class="phase-num">P5</div>
+      <div>
+        <div style="font-weight:700;color:#fff;font-size:15px;">Payment Adapter (Stripe Test Mode)</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">Estimated effort: 3–4 days &nbsp;·&nbsp; Real API calls, no real money</div>
+      </div>
+    </div>
+    <div class="phase-body">
+      <div>
+        <div class="phase-section-label">What to build</div>
+        <div class="grid-2">
+          <div class="sub-card">
+            <div class="sub-card-title">PaymentAdapter interface</div>
+            <ul>
+              <li>Abstract base: <code>pay(payee, amount, currency, reference) → TransactionResult</code></li>
+              <li><code>status(transaction_id) → PaymentStatus</code></li>
+              <li>Idempotency key = <code>hash(invoice_id + attempt_number)</code> — prevents double charges on retry</li>
+              <li>Error classification: <code>retryable</code> (network, timeout) vs <code>terminal</code> (declined, invalid account)</li>
+            </ul>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">Stripe implementation</div>
+            <ul>
+              <li>Map payee destination to Stripe recipient or bank account object</li>
+              <li>Create PaymentIntent via <code>stripe.PaymentIntent.create()</code></li>
+              <li>Retry logic: up to 3× on retryable errors with exponential backoff</li>
+              <li>Webhook handler for Stripe <code>payment_intent.succeeded</code> / <code>payment_intent.payment_failed</code></li>
+            </ul>
+          </div>
+        </div>
+        <div class="sub-card" style="margin-top:10px; border-color:rgba(246,173,85,.3);">
+          <div class="sub-card-title" style="color:var(--warn);">⬦ Compact #5 — produced at end of P5</div>
+          <p>After Stripe call resolves, update state and discard full API response from context: set <code>transaction_id</code>, <code>payment_status</code> (<code>succeeded</code> / <code>failed</code>), <code>retry_count</code>. The full Stripe response is written to the audit log only — not carried forward.</p>
+        </div>
+      </div>
+      <div>
+        <div class="phase-section-label">Tests</div>
+        <div style="margin-bottom:8px;">
+          <span class="test-badge tb-api">Real API (Stripe test-mode)</span>
+          <span class="test-badge tb-unit">Unit</span>
+        </div>
+        <div class="grid-2">
+          <div class="sub-card">
+            <div class="sub-card-title">test_payment_stripe_testmode.py</div>
+            <p style="margin-bottom:6px;">All calls go to Stripe's live API infrastructure using test-mode keys. No mocks, no money moves.</p>
+            <ul>
+              <li>Happy path: initiate payment with test recipient → assert <code>status = succeeded</code></li>
+              <li>Declined card (Stripe test number <code>4000 0000 0000 0002</code>) → assert <code>terminal</code> error, no retry</li>
+              <li>Network error simulation → assert retried up to 3×</li>
+              <li>Idempotency: call <code>pay()</code> twice with same invoice ID → assert Stripe receives only one charge (same idempotency key)</li>
+              <li>Assert transaction ID recorded in invoice store after success</li>
+            </ul>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">test_payment_retry_logic.py (Unit)</div>
+            <ul>
+              <li>Retryable error → retry count increments</li>
+              <li>Max retries exceeded → assert user notified</li>
+              <li>Terminal error → assert no retry, immediate user notification</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PHASE 6 ── -->
+  <div class="phase p6">
+    <div class="phase-header">
+      <div class="phase-num">P6</div>
+      <div>
+        <div style="font-weight:700;color:#fff;font-size:15px;">End-to-End Integration &amp; Shadow Mode</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">Estimated effort: 3–5 days &nbsp;·&nbsp; All components wired together</div>
+      </div>
+    </div>
+    <div class="phase-body">
+      <div>
+        <div class="phase-section-label">What to build</div>
+        <div class="grid-2">
+          <div class="sub-card">
+            <div class="sub-card-title">Agent orchestration</div>
+            <ul>
+              <li>Wire all phases into the ReAct loop: trigger → classify → extract → dedup → match → gate → pay → confirm</li>
+              <li>Shadow mode flag: if <code>SHADOW_MODE=true</code>, stop before payment step and log what would have been paid</li>
+              <li>Full audit trail written at each step</li>
+            </ul>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">Observability</div>
+            <ul>
+              <li>Structured JSON logs per invoice processed</li>
+              <li>Metrics: invoices processed, extraction confidence distribution, HITL rate, payment success rate</li>
+              <li>Alert: webhook delivery rate &lt; 99% over 1h window</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="phase-section-label">Tests</div>
+        <div style="margin-bottom:8px;">
+          <span class="test-badge tb-browser">Playwright E2E</span>
+          <span class="test-badge tb-api">Real API</span>
+        </div>
+        <div class="sub-card">
+          <div class="sub-card-title">test_e2e_full_journey.py (Playwright + Real APIs)</div>
+          <p style="margin-bottom:8px;">The most valuable test in the suite. Uses a real Gmail inbox, real Claude API, real Stripe test-mode — orchestrated by Playwright to simulate the human approval step.</p>
+          <ol style="padding-left:16px;font-size:12px;color:var(--muted);line-height:2;">
+            <li>Send a real invoice email (PDF attachment) to test inbox via Gmail API</li>
+            <li>Assert webhook fires and agent wakes within 10 s</li>
+            <li>Assert invoice is classified, extracted, and stored (check DB)</li>
+            <li>Assert HITL approval email is delivered to test inbox</li>
+            <li><strong style="color:#fff">Playwright opens the approval email, clicks "Approve"</strong></li>
+            <li>Assert Stripe test-mode payment is initiated</li>
+            <li>Assert invoice status = <code>paid</code> in the DB</li>
+            <li>Assert audit log contains all 7 steps with timestamps</li>
+            <li><strong style="color:var(--warn);">Assert <code>InvoiceProcessingState</code> at each checkpoint contains only the expected fields — no raw email body, no PDF text, no full LLM response present anywhere in the forwarded state</strong></li>
+            <li><strong style="color:var(--warn);">Assert the audit log snapshot for Compact #2 has <code>amount_due</code> as a Decimal matching the ground-truth invoice amount exactly</strong></li>
+            <li>Repeat with a <strong>duplicate</strong> email — assert no second payment</li>
+            <li>Repeat with <strong>unknown vendor</strong> — assert payee-setup notification, no payment</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════
+     05 · CI PIPELINE
+══════════════════════════════════ -->
+<section id="ci">
+  <h2 data-icon="⚙️">CI Pipeline</h2>
+  <p class="muted" style="margin-bottom:14px;">Three jobs. Unit tests run on every push. Integration + browser tests run on PRs and before deploy. Eval harness runs only when extraction code or prompts change.</p>
+
+  <div class="code-box">
+<span class="hl3">on: push (any branch)</span><br/>
+&nbsp;&nbsp;<span class="hl4">job: unit-tests</span><br/>
+&nbsp;&nbsp;&nbsp;&nbsp;→ pytest tests/unit/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt" style="color:var(--muted);"># fast, &lt;30s, always runs</span><br/>
+<br/>
+<span class="hl3">on: pull_request</span><br/>
+&nbsp;&nbsp;<span class="hl">job: integration-tests</span><br/>
+&nbsp;&nbsp;&nbsp;&nbsp;→ pytest tests/integration/ -m integration &nbsp;<span class="cmt" style="color:var(--muted);"># real APIs, test credentials from GH secrets</span><br/>
+&nbsp;&nbsp;<span class="hl2">job: browser-tests</span><br/>
+&nbsp;&nbsp;&nbsp;&nbsp;→ pytest tests/browser/ -m browser &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt" style="color:var(--muted);"># Playwright headless Chromium</span><br/>
+<br/>
+<span class="hl3">on: paths changed (src/extraction/**, prompts/**)</span><br/>
+&nbsp;&nbsp;<span class="hl3">job: eval-harness</span><br/>
+&nbsp;&nbsp;&nbsp;&nbsp;→ pytest tests/eval/ -m eval &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt" style="color:var(--muted);"># golden dataset — blocks deploy if accuracy drops</span><br/>
+&nbsp;&nbsp;&nbsp;&nbsp;→ upload accuracy-report.json as CI artifact
+  </div>
+
+  <div class="grid-3" style="margin-top:14px;">
+    <div class="sub-card">
+      <div class="sub-card-title" style="color:var(--danger);">Hard blocks deploy</div>
+      <ul>
+        <li>Any unit test failure</li>
+        <li>Any integration test failure</li>
+        <li>Extraction accuracy drops below 97%</li>
+        <li>Duplicate payment test fails (0% tolerance)</li>
+      </ul>
+    </div>
+    <div class="sub-card">
+      <div class="sub-card-title" style="color:var(--warn);">Requires manual sign-off</div>
+      <ul>
+        <li>Browser test flaky (1 retry allowed)</li>
+        <li>Payee match rate drops 2pp</li>
+        <li>HITL escalation precision drops 2pp</li>
+      </ul>
+    </div>
+    <div class="sub-card">
+      <div class="sub-card-title" style="color:var(--green);">Warning only</div>
+      <ul>
+        <li>Wake latency p95 increases</li>
+        <li>LLM token cost increases &gt;10%</li>
+        <li>Eval runtime increases &gt;20%</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════
+     06 · PHASE GATE CHECKLIST
+══════════════════════════════════ -->
+<section id="gate">
+  <h2 data-icon="✅">Phase Gate Checklist</h2>
+  <p class="muted" style="margin-bottom:14px;">A phase is complete only when every item below is checked. No partial progress — a phase is either done or not started.</p>
+
+  <div class="card" style="padding:0;overflow:hidden;">
+    <table style="width:100%;border-collapse:collapse;font-size:13px;">
+      <thead>
+        <tr style="border-bottom:1px solid var(--border);">
+          <th style="padding:10px 16px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:600;">Phase</th>
+          <th style="padding:10px 16px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:600;">Gate criteria</th>
+          <th style="padding:10px 16px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:600;">Test type</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr style="border-bottom:1px solid var(--border);">
+          <td style="padding:12px 16px;font-weight:700;color:var(--muted);">P0</td>
+          <td style="padding:12px 16px;color:var(--text);">All 3 APIs reachable with test credentials. Playwright launches headless browser.</td>
+          <td style="padding:12px 16px;"><span class="test-badge tb-api">Real API</span></td>
+        </tr>
+        <tr style="border-bottom:1px solid var(--border);">
+          <td style="padding:12px 16px;font-weight:700;color:var(--green);">P1</td>
+          <td style="padding:12px 16px;color:var(--text);">Webhook fires within 10 s of email send. OAuth consent automated. Cron fallback catches a dropped webhook.</td>
+          <td style="padding:12px 16px;"><span class="test-badge tb-browser">Playwright</span><span class="test-badge tb-api">Real API</span></td>
+        </tr>
+        <tr style="border-bottom:1px solid var(--border);">
+          <td style="padding:12px 16px;font-weight:700;color:var(--accent);">P2</td>
+          <td style="padding:12px 16px;color:var(--text);">Golden dataset accuracy ≥ 97%. 5 real invoices extracted correctly. Low-confidence flag fires on ambiguous input. <strong>Compact fidelity 100%</strong> — no raw content in forwarded state, <code>amount_due</code> Decimal matches ground truth exactly.</td>
+          <td style="padding:12px 16px;"><span class="test-badge tb-api">Real API</span><span class="test-badge tb-eval">Eval</span><span class="test-badge tb-unit">Unit</span></td>
+        </tr>
+        <tr style="border-bottom:1px solid var(--border);">
+          <td style="padding:12px 16px;font-weight:700;color:var(--accent2);">P3</td>
+          <td style="padding:12px 16px;color:var(--text);">Duplicate invoice rejected. Supersede logic correct. Encryption verified at rest.</td>
+          <td style="padding:12px 16px;"><span class="test-badge tb-unit">Unit</span></td>
+        </tr>
+        <tr style="border-bottom:1px solid var(--border);">
+          <td style="padding:12px 16px;font-weight:700;color:var(--warn);">P4</td>
+          <td style="padding:12px 16px;color:var(--text);">Playwright clicks approve in real email. Invoice status updates in DB. Expired token rejected.</td>
+          <td style="padding:12px 16px;"><span class="test-badge tb-browser">Playwright</span><span class="test-badge tb-api">Real API</span></td>
+        </tr>
+        <tr style="border-bottom:1px solid var(--border);">
+          <td style="padding:12px 16px;font-weight:700;color:var(--danger);">P5</td>
+          <td style="padding:12px 16px;color:var(--text);">Stripe test-mode payment succeeds. Declined card = no retry. Idempotency key prevents double charge.</td>
+          <td style="padding:12px 16px;"><span class="test-badge tb-api">Real API (Stripe)</span></td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px;font-weight:700;color:var(--green);">P6</td>
+          <td style="padding:12px 16px;color:var(--text);">Full Playwright journey: email sent → webhook → extract → approve in browser → Stripe payment → DB = paid. Duplicate blocked. Unknown vendor escalated.</td>
+          <td style="padding:12px 16px;"><span class="test-badge tb-browser">Playwright E2E</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<hr/>
+<p class="muted" style="text-align:center;font-size:12px;">Pay Me On Time · Implementation Plan v1 · 2026</p>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pay Me On Time — Call Flow &amp; Trace</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2a2d3e;
+      --accent: #7c6af7;
+      --accent2: #4fd1c5;
+      --warn: #f6ad55;
+      --danger: #fc8181;
+      --green: #68d391;
+      --text: #e2e8f0;
+      --muted: #718096;
+      --code-bg: #12151f;
+      /* Langfuse observation colours */
+      --lf-trace:  #a78bfa;   /* violet */
+      --lf-span:   #34d399;   /* emerald */
+      --lf-gen:    #fb923c;   /* orange */
+      --lf-event:  #60a5fa;   /* blue */
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg); color: var(--text);
+      font-size: 13px; line-height: 1.6; padding: 36px 24px;
+    }
+    .container { max-width: 1060px; margin: 0 auto; }
+
+    /* Header */
+    header { margin-bottom: 32px; border-bottom: 1px solid var(--border); padding-bottom: 20px; }
+    header h1 { font-size: 24px; font-weight: 700; color: #fff; }
+    .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 4px; margin-right: 5px; letter-spacing: .05em; text-transform: uppercase; }
+    .tag-teal   { background: rgba(79,209,197,.15); color: var(--accent2); }
+    .tag-purple { background: rgba(124,106,247,.2);  color: var(--accent); }
+    .tag-warn   { background: rgba(246,173,85,.15);  color: var(--warn); }
+
+    /* Layout: trace column + state column */
+    .layout { display: grid; grid-template-columns: 1fr 330px; gap: 24px; align-items: start; }
+    @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
+
+    /* Sticky state panel */
+    .state-panel { position: sticky; top: 24px; }
+    .state-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: 10px; }
+    .state-box {
+      background: var(--code-bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 16px;
+      font-family: "SF Mono", Menlo, monospace; font-size: 11px;
+      line-height: 2; color: var(--muted);
+    }
+    .state-box .sg  { color: var(--muted); }
+    .state-box .s1  { color: var(--green); }
+    .state-box .s2  { color: var(--accent2); }
+    .state-box .s3  { color: var(--accent); }
+    .state-box .s4  { color: var(--warn); }
+    .state-box .s5  { color: var(--danger); }
+    .state-box .key { color: var(--muted); }
+    .state-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .sl { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+    .sl-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Trace */
+    .trace { display: flex; flex-direction: column; }
+
+    /* External event */
+    .ext-event {
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(79,209,197,.06); border: 1px solid rgba(79,209,197,.2);
+      border-radius: 8px; padding: 12px 14px; margin-bottom: 0;
+    }
+    .ext-icon { font-size: 18px; flex-shrink: 0; }
+    .ext-title { font-weight: 700; color: #fff; font-size: 13px; }
+    .ext-sub   { font-size: 11px; color: var(--muted); }
+
+    /* Connector line */
+    .connector {
+      display: flex; flex-direction: column; align-items: flex-start;
+      padding-left: 22px; position: relative;
+    }
+    .connector::before {
+      content: ""; position: absolute; left: 28px; top: 0; bottom: 0;
+      width: 2px; background: var(--border);
+    }
+    .connector.compact-line::before { background: rgba(246,173,85,.4); }
+
+    /* Call node */
+    .call-node {
+      position: relative; margin: 6px 0 6px 32px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 11px 14px;
+    }
+    .call-node::before {
+      content: ""; position: absolute; left: -20px; top: 50%;
+      transform: translateY(-50%); width: 18px; height: 2px;
+      background: var(--border);
+    }
+    .call-node.active   { border-color: var(--accent); }
+    .call-node.hitl     { border-color: var(--warn); }
+    .call-node.payment  { border-color: var(--danger); }
+    .call-node.audit    { border-color: var(--green); }
+
+    .call-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+    .file-badge {
+      font-family: "SF Mono", Menlo, monospace; font-size: 10px;
+      background: var(--code-bg); border: 1px solid var(--border);
+      border-radius: 4px; padding: 1px 7px; color: var(--accent2);
+      white-space: nowrap;
+    }
+    .fn-name {
+      font-family: "SF Mono", Menlo, monospace; font-size: 12px;
+      font-weight: 700; color: #fff;
+    }
+    .fn-args  { font-family: "SF Mono", Menlo, monospace; font-size: 11px; color: var(--muted); }
+    .fn-ret   { font-family: "SF Mono", Menlo, monospace; font-size: 11px; color: var(--accent); }
+    .call-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* ── Langfuse observation badge row ─────────────────────────────────── */
+    .lf-row {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      margin-top: 7px; padding-top: 7px;
+      border-top: 1px solid var(--border);
+    }
+    .lf-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-family: "SF Mono", Menlo, monospace; font-size: 10px; font-weight: 700;
+      letter-spacing: .05em; padding: 2px 7px; border-radius: 4px;
+      text-transform: uppercase; border: 1px solid;
+    }
+    .lf-badge.trace {
+      color: var(--lf-trace); background: rgba(167,139,250,.1);
+      border-color: rgba(167,139,250,.35);
+    }
+    .lf-badge.span {
+      color: var(--lf-span); background: rgba(52,211,153,.08);
+      border-color: rgba(52,211,153,.3);
+    }
+    .lf-badge.generation {
+      color: var(--lf-gen); background: rgba(251,146,60,.08);
+      border-color: rgba(251,146,60,.3);
+    }
+    .lf-badge.event {
+      color: var(--lf-event); background: rgba(96,165,250,.08);
+      border-color: rgba(96,165,250,.3);
+    }
+    .lf-name {
+      font-family: "SF Mono", Menlo, monospace; font-size: 11px;
+      color: var(--muted); font-style: italic;
+    }
+    .lf-model {
+      font-family: "SF Mono", Menlo, monospace; font-size: 10px;
+      color: var(--lf-gen); background: rgba(251,146,60,.08);
+      border: 1px solid rgba(251,146,60,.2); border-radius: 3px;
+      padding: 1px 6px;
+    }
+    .lf-async {
+      font-size: 10px; color: var(--warn);
+      background: rgba(246,173,85,.08); border: 1px solid rgba(246,173,85,.25);
+      border-radius: 4px; padding: 2px 7px;
+    }
+    .lf-resume {
+      font-size: 10px; color: var(--lf-trace);
+      background: rgba(167,139,250,.08); border: 1px solid rgba(167,139,250,.25);
+      border-radius: 4px; padding: 2px 7px;
+    }
+
+    /* Return arrow */
+    .returns { font-size: 11px; color: var(--accent); padding-left: 48px; margin: 2px 0; }
+    .returns::before { content: "↩ "; }
+
+    /* Compact checkpoint */
+    .compact-checkpoint {
+      margin: 10px 0 10px 32px; position: relative;
+      background: rgba(246,173,85,.07); border: 1px solid rgba(246,173,85,.3);
+      border-radius: 8px; padding: 10px 14px;
+    }
+    .compact-checkpoint::before {
+      content: ""; position: absolute; left: -20px; top: 50%;
+      transform: translateY(-50%); width: 18px; height: 2px;
+      background: rgba(246,173,85,.4);
+    }
+    .compact-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+    .compact-label  { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--warn); }
+    .compact-discard { font-size: 11px; color: var(--danger); }
+    .compact-fields { font-family: "SF Mono", Menlo, monospace; font-size: 11px; color: var(--accent2); line-height: 1.9; }
+    .compact-lf {
+      margin-top: 7px; padding-top: 7px; border-top: 1px solid rgba(246,173,85,.2);
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+
+    /* Branch */
+    .branch {
+      margin: 4px 0 4px 32px; position: relative;
+      background: rgba(252,129,129,.05); border: 1px dashed rgba(252,129,129,.3);
+      border-radius: 6px; padding: 8px 12px;
+    }
+    .branch::before {
+      content: ""; position: absolute; left: -20px; top: 50%;
+      transform: translateY(-50%); width: 18px; height: 1px;
+      background: rgba(252,129,129,.4); border-bottom: 1px dashed rgba(252,129,129,.4);
+    }
+    .branch-label { font-size: 11px; font-weight: 700; color: var(--danger); margin-bottom: 2px; }
+    .branch-desc  { font-size: 11px; color: var(--muted); }
+
+    /* Section labels */
+    .section-label {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .1em; color: var(--muted); padding: 18px 0 6px 0;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-label::after {
+      content: ""; flex: 1; height: 1px; background: var(--border);
+    }
+
+    /* Async gap indicator */
+    .async-gap {
+      margin: 12px 0 4px 32px;
+      display: flex; align-items: center; gap: 8px;
+      font-size: 11px; color: var(--warn);
+    }
+    .async-gap::before { content: "⏸"; font-size: 14px; }
+    .async-gap-line {
+      flex: 1; border-top: 1px dashed rgba(246,173,85,.4);
+    }
+
+    /* Divider */
+    hr { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+    .muted { color: var(--muted); font-size: 12px; }
+    code { font-family: "SF Mono", Menlo, monospace; font-size: 11px; color: var(--accent2); background: var(--code-bg); padding: 1px 5px; border-radius: 3px; }
+
+    /* Langfuse trace tree in right panel */
+    .lf-tree {
+      background: var(--code-bg); border: 1px solid rgba(167,139,250,.2);
+      border-radius: 10px; padding: 12px 14px;
+      font-family: "SF Mono", Menlo, monospace; font-size: 11px; line-height: 2;
+    }
+    .lf-tree .lt  { color: var(--lf-trace); }
+    .lf-tree .ls  { color: var(--lf-span); }
+    .lf-tree .lg  { color: var(--lf-gen); }
+    .lf-tree .le  { color: var(--lf-event); }
+    .lf-tree .lm  { color: var(--muted); }
+    .lf-tree .lw  { color: var(--warn); font-style: italic; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <h1>Call Flow &amp; Trace</h1>
+  <p style="margin-top:8px;">
+    <span class="tag tag-purple">Pay Me On Time</span>
+    <span class="tag tag-teal">Webhook → Payment</span>
+    <span class="tag tag-warn">Full Trace · Langfuse</span>
+  </p>
+  <p class="muted" style="margin-top:8px;">
+    One invoice email, traced from provider webhook through every function call, file, and compact checkpoint to final payment.
+    Langfuse observation types are annotated on each node:
+    <span class="lf-badge trace" style="font-size:10px;">Trace</span>
+    <span class="lf-badge span" style="font-size:10px;">Span</span>
+    <span class="lf-badge generation" style="font-size:10px;">Generation</span>
+    <span class="lf-badge event" style="font-size:10px;">Event</span>
+  </p>
+</header>
+
+<div class="layout">
+
+  <!-- ═══════════════════════════════════════
+       LEFT — TRACE
+  ═══════════════════════════════════════ -->
+  <div class="trace">
+
+    <!-- ── TRIGGER ───────────────────────────────────── -->
+    <div class="section-label">⚡ Trigger — entry point</div>
+
+    <div class="ext-event">
+      <div class="ext-icon">📬</div>
+      <div>
+        <div class="ext-title">Gmail Pub/Sub push notification</div>
+        <div class="ext-sub">POST https://your-app/webhook/gmail &nbsp;·&nbsp; payload: <code>{ "message": { "data": "&lt;base64&gt;", "messageId": "…" } }</code></div>
+      </div>
+    </div>
+
+    <div class="connector">
+
+      <div class="call-node active">
+        <div class="call-top">
+          <span class="file-badge">trigger/webhook_receiver.py</span>
+          <span class="fn-name">receive_webhook</span>
+          <span class="fn-args">(request: Request)</span>
+          <span class="fn-ret">→ 200 OK</span>
+        </div>
+        <div class="call-desc">Validates Google-signed JWT. Decodes base64 payload. Extracts <code>message_id</code>. Enqueues work item to SQLite queue. Returns 200 immediately — never blocks on processing.</div>
+      </div>
+
+      <div class="call-node">
+        <div class="call-top">
+          <span class="file-badge">trigger/queue.py</span>
+          <span class="fn-name">enqueue</span>
+          <span class="fn-args">(message_id: str)</span>
+        </div>
+        <div class="call-desc">Inserts row into <code>work_queue</code> table (SQLite). Idempotent — ignores duplicate <code>message_id</code>. Queue worker polls for pending items.</div>
+      </div>
+
+      <div class="call-node">
+        <div class="call-top">
+          <span class="file-badge">trigger/queue_worker.py</span>
+          <span class="fn-name">process_next</span>
+          <span class="fn-args">()</span>
+        </div>
+        <div class="call-desc">Dequeues one pending <code>message_id</code>. Calls <code>agent/orchestrator.run_loop()</code>. Marks item complete or failed.</div>
+      </div>
+
+    </div>
+
+    <!-- ── PERCEIVE ───────────────────────────────────── -->
+    <div class="section-label">👁 Perceive — fetch &amp; classify</div>
+
+    <div class="connector">
+
+      <div class="call-node active">
+        <div class="call-top">
+          <span class="file-badge">agent/orchestrator.py</span>
+          <span class="fn-name">run_loop</span>
+          <span class="fn-args">(message_id: str)</span>
+        </div>
+        <div class="call-desc">Entry point for the ReAct loop. Initialises a blank <code>InvoiceProcessingState</code>. Calls each step in sequence, passing the state object. Checks <code>state.is_blocked()</code> after every step.</div>
+        <div class="lf-row">
+          <span class="lf-badge trace">Trace</span>
+          <span class="lf-name">lf.trace(name="invoice_processing", id="invoice-{message_id}")</span>
+          <span class="lf-async">deterministic ID · deduplicates on retry</span>
+        </div>
+        <div class="lf-row" style="border-top:none; padding-top:3px;">
+          <span class="lf-badge span">Span</span>
+          <span class="lf-name">lf.trace.span(name="perceive")</span>
+        </div>
+      </div>
+
+      <div class="call-node">
+        <div class="call-top">
+          <span class="file-badge">trigger/email_fetcher.py</span>
+          <span class="fn-name">fetch_email</span>
+          <span class="fn-args">(message_id: str)</span>
+          <span class="fn-ret">→ RawEmail</span>
+        </div>
+        <div class="call-desc">Calls Gmail API <code>users.messages.get()</code> with <code>format=full</code>. Returns <code>RawEmail(subject, sender, body_html, body_text, attachments[])</code>. Token refreshed automatically via stored OAuth refresh token.</div>
+      </div>
+
+      <div class="call-node">
+        <div class="call-top">
+          <span class="file-badge">extraction/classifier.py</span>
+          <span class="fn-name">classify</span>
+          <span class="fn-args">(email: RawEmail, span: StatefulSpanClient)</span>
+          <span class="fn-ret">→ (is_invoice: bool, confidence: float)</span>
+        </div>
+        <div class="call-desc">Step 1: rule-based pre-filter (sender domain allowlist, subject keywords, attachment MIME types) — no LLM call. If rule confidence &lt; 0.9, falls back to <code>_llm_classify()</code> via Claude Haiku.</div>
+        <div class="lf-row">
+          <span class="lf-badge span">Span</span>
+          <span class="lf-name">perceive_span.span(name="classify_email")</span>
+        </div>
+        <div class="lf-row" style="border-top:none; padding-top:3px;">
+          <span class="lf-badge event">Event</span>
+          <span class="lf-name">classify_span.event(name="rule_filter", metadata={domain_match, subject_match, …})</span>
+        </div>
+        <div class="lf-row" style="border-top:none; padding-top:3px;">
+          <span class="lf-badge generation">Generation</span>
+          <span class="lf-name">classify_span.generation(name="classify_llm_fallback")</span>
+          <span class="lf-model">claude-3-haiku-20240307</span>
+          <span class="lf-async">only if rule_confidence &lt; 0.9</span>
+        </div>
+      </div>
+
+      <div class="branch">
+        <div class="branch-label">✗ Not an invoice</div>
+        <div class="branch-desc"><code>is_invoice = False</code> → log discard, return early. No further processing. <strong>State never written to DB.</strong></div>
+      </div>
+
+    </div>
+
+    <!-- COMPACT #1 -->
+    <div class="compact-checkpoint">
+      <div class="compact-header">
+        <span class="compact-label">⬦ Compact #1 — post-classify</span>
+        <span class="compact-discard">discard: raw email body, HTML, attachments bytes</span>
+      </div>
+      <div class="compact-fields">
+        state.message_id &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= "msg-abc123"<br/>
+        state.is_invoice &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= True<br/>
+        state.sender_domain &nbsp;&nbsp;&nbsp;= "acme.com"<br/>
+        state.attachment_types = ["application/pdf"]
+      </div>
+      <div class="compact-lf">
+        <span class="lf-badge event">Event</span>
+        <span class="lf-name">perceive_span.event(name="compact_1", metadata={message_id, is_invoice, sender_domain, attachment_types})</span>
+      </div>
+    </div>
+
+    <!-- ── REASON ───────────────────────────────────── -->
+    <div class="section-label">🧠 Reason — extract invoice fields</div>
+
+    <div class="connector">
+
+      <div class="call-node active">
+        <div class="call-top">
+          <span class="file-badge">agent/orchestrator.py</span>
+          <span class="fn-name">_span("reason")</span>
+        </div>
+        <div class="call-desc">Context manager opens the reason span on the root trace. All extraction calls become children of this span.</div>
+        <div class="lf-row">
+          <span class="lf-badge span">Span</span>
+          <span class="lf-name">lf.trace.span(name="reason")</span>
+        </div>
+      </div>
+
+      <div class="call-node active">
+        <div class="call-top">
+          <span class="file-badge">extraction/pdf_parser.py</span>
+          <span class="fn-name">extract_text</span>
+          <span class="fn-args">(attachment: bytes)</span>
+          <span class="fn-ret">→ str</span>
+        </div>
+        <div class="call-desc">Uses <code>pdfplumber</code> to extract plain text from PDF attachment. Result passed directly to LLM — not stored in state. Discarded after extraction.</div>
+      </div>
+
+      <div class="call-node active">
+        <div class="call-top">
+          <span class="file-badge">extraction/extractor.py</span>
+          <span class="fn-name">extract_invoice_fields</span>
+          <span class="fn-args">(email_body: str, pdf_text: str, span: StatefulSpanClient)</span>
+          <span class="fn-ret">→ ExtractionResult</span>
+        </div>
+        <div class="call-desc">Claude API call. System prompt instructs model to return structured JSON. Fields: <code>vendor</code>, <code>invoice_id</code>, <code>amount_due</code>, <code>currency</code>, <code>due_date</code>, <code>payment_ref</code> — each with a <code>confidence</code> score. <code>amount_due</code> parsed as <code>Decimal</code>, never float.</div>
+        <div class="lf-row">
+          <span class="lf-badge generation">Generation</span>
+          <span class="lf-name">reason_span.generation(name="extract_invoice_fields", input=[{system}, {user}])</span>
+          <span class="lf-model">claude-3-5-sonnet-20241022</span>
+        </div>
+        <div class="lf-row" style="border-top:none; padding-top:3px; color: var(--muted); font-size:11px;">
+          Records: model · token usage (input/output/total) · full prompt · raw JSON output
+        </div>
+      </div>
+
+      <div class="call-node">
+        <div class="call-top">
+          <span class="file-badge">extraction/extractor.py</span>
+          <span class="fn-name">retry_low_confidence</span>
+          <span class="fn-args">(email_body, pdf_text, low_fields: list[str], span)</span>
+          <span class="fn-ret">→ ExtractionResult</span>
+        </div>
+        <div class="call-desc">If any critical field (amount, payee) has confidence &lt; 0.85, re-calls LLM with a focused prompt explicitly asking it to resolve the ambiguous field. Max 1 retry.</div>
+        <div class="lf-row">
+          <span class="lf-badge generation">Generation</span>
+          <span class="lf-name">reason_span.generation(name="extract_invoice_fields_retry", metadata={retry_for_fields})</span>
+          <span class="lf-model">claude-3-5-sonnet-20241022</span>
+          <span class="lf-async">only if low-confidence fields</span>
+        </div>
+      </div>
+
+      <div class="branch">
+        <div class="branch-label">✗ Still low confidence after retry</div>
+        <div class="branch-desc"><code>state.escalation_reason</code> set → <code>state.is_blocked() = True</code> → HITL notification sent asking user to manually confirm fields. Loop stops here until user resolves.</div>
+      </div>
+
+    </div>
+
+    <!-- COMPACT #2 -->
+    <div class="compact-checkpoint">
+      <div class="compact-header">
+        <span class="compact-label">⬦ Compact #2 — post-extract</span>
+        <span class="compact-discard">discard: full LLM response object, pdf_text string, email body</span>
+      </div>
+      <div class="compact-fields">
+        state.vendor &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= "Acme Corp"<br/>
+        state.invoice_id &nbsp;&nbsp;= "INV-2024-001"<br/>
+        state.amount_due &nbsp;&nbsp;= Decimal("149.99") &nbsp;&nbsp;<span style="color:var(--warn);"># MUST be Decimal</span><br/>
+        state.currency &nbsp;&nbsp;&nbsp;&nbsp;= "USD"<br/>
+        state.due_date &nbsp;&nbsp;&nbsp;&nbsp;= date(2024, 12, 31)<br/>
+        state.payment_ref &nbsp;= "REF-001"<br/>
+        state.confidence &nbsp;&nbsp;= {"vendor":0.97, "amount_due":0.98, …}
+      </div>
+      <div class="compact-lf">
+        <span class="lf-badge event">Event</span>
+        <span class="lf-name">reason_span.event(name="compact_2", metadata={vendor, invoice_id, amount_due, currency, due_date, payment_ref, confidence})</span>
+      </div>
+    </div>
+
+    <!-- ── PLAN ───────────────────────────────────── -->
+    <div class="section-label">📋 Plan — dedup, match payee, schedule</div>
+
+    <div class="connector">
+
+      <div class="call-node active">
+        <div class="call-top">
+          <span class="file-badge">agent/orchestrator.py</span>
+          <span class="fn-name">_span("plan")</span>
+        </div>
+        <div class="call-desc">Context manager opens the plan span on the root trace.</div>
+        <div class="lf-row">
+          <span class="lf-badge span">Span</span>
+          <span class="lf-name">lf.trace.span(name="plan")</span>
+        </div>
+      </div>
+
+      <div class="call-node">
+        <div class="call-top">
+          <span class="file-badge">store/dedup.py</span>
+          <span class="fn-name">check_duplicate</span>
+          <span class="fn-args">(state: InvoiceProcessingState)</span>
+          <span class="fn-ret">→ Literal["new","duplicate","superseded"]</span>
+        </div>
+        <div class="call-desc">Queries SQLite <code>invoices</code> table. First checks <code>invoice_id</code> exact match. Falls back to <code>(vendor, amount, due_date)</code> fuzzy match. If a newer invoice from same vendor already exists, returns <code>superseded</code>.</div>
+      </div>
+
+      <div class="branch">
+        <div class="branch-label">✗ Duplicate or superseded</div>
+        <div class="branch-desc"><code>state.dedup_status = "duplicate"</code> → <code>state.is_blocked() = True</code> → logged, no payment. Loop ends.</div>
+      </div>
+
+      <div class="call-node">
+        <div class="call-top">
+          <span class="file-badge">payees/registry.py</span>
+          <span class="fn-name">match_payee</span>
+          <span class="fn-args">(vendor_name: str)</span>
+          <span class="fn-ret">→ str | None  (payee_id)</span>
+        </div>
+        <div class="call-desc">Looks up vendor name (and aliases) in <code>payees</code> SQLite table. Normalises case and punctuation before comparison. Returns <code>payee_id</code> or <code>None</code> if unknown.</div>
+      </div>
+
+      <div class="branch">
+        <div class="branch-label">✗ Unknown vendor</div>
+        <div class="branch-desc"><code>state.escalation_reason = "unknown_vendor"</code> → HITL notification asks user to add payee. Loop suspended until payee registered.</div>
+      </div>
+
+      <div class="call-node">
+        <div class="call-top">
+          <span class="file-badge">agent/scheduler.py</span>
+          <span class="fn-name">compute_payment_date</span>
+          <span class="fn-args">(due_date: date, buffer_days: int = 2)</span>
+          <span class="fn-ret">→ date</span>
+        </div>
+        <div class="call-desc">Returns <code>max(today, due_date − buffer_days)</code>. Ensures payment is never scheduled in the past. Buffer gives bank processing time.</div>
+      </div>
+
+    </div>
+
+    <!-- COMPACT #3 -->
+    <div class="compact-checkpoint">
+      <div class="compact-header">
+        <span class="compact-label">⬦ Compact #3 — post-plan</span>
+        <span class="compact-discard">discard: SQLite query results, payee DB rows, scheduler internals</span>
+      </div>
+      <div class="compact-fields">
+        state.dedup_status &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= "new"<br/>
+        state.payee_id &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= "payee-acme-001"<br/>
+        state.payment_date &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= date(2024, 12, 29)<br/>
+        state.escalation_reason = None &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--green);"># clear → proceed</span>
+      </div>
+      <div class="compact-lf">
+        <span class="lf-badge event">Event</span>
+        <span class="lf-name">plan_span.event(name="compact_3", metadata={dedup_status, payee_id, payment_date, escalation_reason})</span>
+      </div>
+    </div>
+
+    <!-- ── GATE ───────────────────────────────────── -->
+    <div class="section-label">⚠️ Gate — human approval</div>
+
+    <div class="connector">
+
+      <div class="call-node hitl">
+        <div class="call-top">
+          <span class="file-badge">agent/orchestrator.py</span>
+          <span class="fn-name">_open_gate_span</span>
+          <span class="fn-args">(state: InvoiceProcessingState)</span>
+        </div>
+        <div class="call-desc">Opens the gate span but does <strong>not</strong> close it. Stores <code>trace_id</code> and <code>gate_span_id</code> in the SQLite DB via <code>update_trace_ids()</code>. The span will be closed hours later in <code>callback_handler.py</code> when the user responds.</div>
+        <div class="lf-row">
+          <span class="lf-badge span">Span</span>
+          <span class="lf-name">lf.trace.span(name="gate")  ← LEFT OPEN</span>
+          <span class="lf-async">⏸ async — trace_id + gate_span_id persisted to DB</span>
+        </div>
+      </div>
+
+      <div class="call-node hitl">
+        <div class="call-top">
+          <span class="file-badge">notifications/hitl.py</span>
+          <span class="fn-name">send_approval_request</span>
+          <span class="fn-args">(state: InvoiceProcessingState)</span>
+          <span class="fn-ret">→ approval_token: str</span>
+        </div>
+        <div class="call-desc">Renders approval email with invoice summary. Generates HMAC-signed token (24h expiry). Embeds approve/reject/edit links containing the token. Sends via notification service. Updates DB: <code>invoices.status = "pending_approval"</code>.</div>
+      </div>
+
+    </div>
+
+    <!-- ASYNC GAP -->
+    <div class="async-gap">
+      <div class="async-gap-line"></div>
+      <span style="white-space:nowrap; padding: 0 10px;">HTTP request returns · agent sleeps · user receives email</span>
+      <div class="async-gap-line"></div>
+    </div>
+    <div style="margin: 0 0 4px 32px; font-size: 11px; color: var(--muted); padding: 4px 0;">
+      Hours later — a separate HTTP request arrives when the user clicks Approve or Reject.
+    </div>
+
+    <div class="connector">
+
+      <div class="call-node hitl">
+        <div class="call-top">
+          <span class="file-badge">notifications/callback_handler.py</span>
+          <span class="fn-name">receive_approval</span>
+          <span class="fn-args">(invoice_db_id, action, approved_by, amount_override)</span>
+          <span class="fn-ret">→ None</span>
+        </div>
+        <div class="call-desc">HTTP callback from user clicking approve/reject link. Loads state + Langfuse IDs from DB. Resumes the <em>existing trace</em> by attaching new spans to the stored <code>trace_id</code>. Validates HMAC token. Returns <code>ApprovalResult</code>.</div>
+        <div class="lf-row">
+          <span class="lf-resume">↺ resume trace</span>
+          <span class="lf-name">trace_id, gate_span_id = get_trace_ids(invoice_db_id)</span>
+        </div>
+        <div class="lf-row" style="border-top:none; padding-top:3px;">
+          <span class="lf-badge span">Span</span>
+          <span class="lf-name">lf.span(trace_id=trace_id, id=gate_span_id, name="gate", output={action, approved_by, …}).end()</span>
+          <span class="lf-async">closes the span left open hours earlier</span>
+        </div>
+      </div>
+
+      <div class="branch">
+        <div class="branch-label">✗ Rejected or timeout</div>
+        <div class="branch-desc"><code>state.approval_status = "rejected" | "timeout"</code> → <code>state.is_blocked() = True</code> → no payment. <code>lf.trace.update(output={result: "rejected"})</code>. <code>flush()</code>.</div>
+      </div>
+
+    </div>
+
+    <!-- COMPACT #4 -->
+    <div class="compact-checkpoint">
+      <div class="compact-header">
+        <span class="compact-label">⬦ Compact #4 — post-gate</span>
+        <span class="compact-discard">discard: email thread, approval HTML body, callback request object</span>
+      </div>
+      <div class="compact-fields">
+        state.approval_status &nbsp;&nbsp;= "approved"<br/>
+        state.approved_by &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= "user@example.com"<br/>
+        state.approved_at &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= datetime(2024, 12, 28, 10, 5, 0)<br/>
+        state.amount_confirmed &nbsp;= Decimal("149.99") &nbsp;<span style="color:var(--muted);"># may differ if user edited</span>
+      </div>
+      <div class="compact-lf">
+        <span class="lf-badge event">Event</span>
+        <span class="lf-name">lf.event(trace_id=trace_id, name="compact_4", metadata={approval_status, approved_by, amount_confirmed})</span>
+        <span style="font-size:10px; color:var(--muted);">— event on trace, not a span</span>
+      </div>
+    </div>
+
+    <!-- ── ACT ───────────────────────────────────── -->
+    <div class="section-label">💳 Act — payment execution</div>
+
+    <div class="connector">
+
+      <div class="call-node active">
+        <div class="call-top">
+          <span class="file-badge">notifications/callback_handler.py</span>
+          <span class="fn-name">_open_act_span</span>
+        </div>
+        <div class="call-desc">Opens the act span on the resumed trace. Passes <code>act_span</code> into the payment adapter so Stripe calls appear as child spans.</div>
+        <div class="lf-row">
+          <span class="lf-badge span">Span</span>
+          <span class="lf-name">lf.span(trace_id=trace_id, name="act")</span>
+        </div>
+      </div>
+
+      <div class="call-node payment">
+        <div class="call-top">
+          <span class="file-badge">payment/adapter.py</span>
+          <span class="fn-name">pay</span>
+          <span class="fn-args">(payee_id, amount: Decimal, currency, idempotency_key, span)</span>
+          <span class="fn-ret">→ TransactionResult</span>
+        </div>
+        <div class="call-desc">Abstract interface. Delegates to <code>StripeAdapter.pay()</code>. Idempotency key = <code>"{invoice_db_id}-attempt-{retry_count}"</code> — Stripe deduplicates on this key, preventing double charges on retry.</div>
+      </div>
+
+      <div class="call-node payment">
+        <div class="call-top">
+          <span class="file-badge">payment/stripe_adapter.py</span>
+          <span class="fn-name">pay</span>
+          <span class="fn-args">(payee_id, amount: Decimal, currency, idempotency_key)</span>
+          <span class="fn-ret">→ TransactionResult</span>
+        </div>
+        <div class="call-desc">Calls <code>stripe.PaymentIntent.create()</code>. On failure: classifies error as <code>retryable</code> (network, timeout) or <code>terminal</code> (declined, invalid account). Retries up to 3× with exponential backoff on retryable errors only.</div>
+      </div>
+
+      <div class="call-node active" style="margin-top:3px;">
+        <div class="call-top">
+          <span class="file-badge">notifications/callback_handler.py</span>
+          <span class="fn-name">act_span.event(name="compact_5", …)</span>
+        </div>
+        <div class="call-desc">Records payment outcome on the act span before closing it.</div>
+        <div class="lf-row">
+          <span class="lf-badge event">Event</span>
+          <span class="lf-name">act_span.event(name="compact_5", metadata={transaction_id, payment_status, retry_count})</span>
+        </div>
+        <div class="lf-row" style="border-top:none; padding-top:3px; color: var(--muted); font-size:11px;">
+          <code>act_span.end(level="DEFAULT" if succeeded else "ERROR")</code>
+        </div>
+      </div>
+
+      <div class="branch">
+        <div class="branch-label">✗ Terminal failure (declined)</div>
+        <div class="branch-desc"><code>state.payment_status = "failed"</code>. <code>act_span.end(level="ERROR")</code>. <code>lf.trace.update(output={result:"payment_error"}, level="ERROR")</code>. User notified immediately.</div>
+      </div>
+
+      <div class="branch">
+        <div class="branch-label">↺ Retryable failure → max retries exceeded</div>
+        <div class="branch-desc"><code>state.retry_count</code> incremented each attempt. After 3 retries: <code>state.payment_status = "failed"</code>. User notified with retry count and last error.</div>
+      </div>
+
+    </div>
+
+    <!-- COMPACT #5 -->
+    <div class="compact-checkpoint">
+      <div class="compact-header">
+        <span class="compact-label">⬦ Compact #5 — post-payment</span>
+        <span class="compact-discard">discard: full Stripe API response, PaymentIntent object, HTTP response body</span>
+      </div>
+      <div class="compact-fields">
+        state.transaction_id &nbsp;&nbsp;= "pi_3OxA2KLKJ…"<br/>
+        state.payment_status &nbsp;&nbsp;= "succeeded"<br/>
+        state.retry_count &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= 0
+      </div>
+      <div class="compact-lf">
+        <span class="lf-badge event">Event</span>
+        <span class="lf-name">act_span.event(name="compact_5", metadata={transaction_id, payment_status, retry_count})</span>
+        <span style="font-size:10px;color:var(--muted);">— event on act span before act_span.end()</span>
+      </div>
+    </div>
+
+    <!-- ── VERIFY ───────────────────────────────────── -->
+    <div class="section-label">✅ Verify — confirm, log, notify</div>
+
+    <div class="connector">
+
+      <div class="call-node active">
+        <div class="call-top">
+          <span class="file-badge">notifications/callback_handler.py</span>
+          <span class="fn-name">_open_verify_span</span>
+        </div>
+        <div class="call-desc">Opens the verify span on the resumed trace.</div>
+        <div class="lf-row">
+          <span class="lf-badge span">Span</span>
+          <span class="lf-name">lf.span(trace_id=trace_id, name="verify")</span>
+        </div>
+      </div>
+
+      <div class="call-node audit">
+        <div class="call-top">
+          <span class="file-badge">store/invoice_store.py</span>
+          <span class="fn-name">mark_paid</span>
+          <span class="fn-args">(state: InvoiceProcessingState)</span>
+        </div>
+        <div class="call-desc">Updates <code>invoices.status = "paid"</code>, sets <code>transaction_id</code>. Atomic SQLite transaction — either both the status update and audit record write, or neither.</div>
+      </div>
+
+      <div class="call-node audit">
+        <div class="call-top">
+          <span class="file-badge">store/audit_log.py</span>
+          <span class="fn-name">append</span>
+          <span class="fn-args">(state: InvoiceProcessingState)</span>
+        </div>
+        <div class="call-desc">Writes an <strong>immutable, append-only</strong> audit record. Stores the full <code>InvoiceProcessingState</code> at final state, plus raw content snapshots (email body, PDF text, LLM response, Stripe response) that were discarded from the active context at each compact checkpoint.</div>
+      </div>
+
+      <div class="call-node audit">
+        <div class="call-top">
+          <span class="file-badge">notifications/notifier.py</span>
+          <span class="fn-name">send_confirmation</span>
+          <span class="fn-args">(state: InvoiceProcessingState)</span>
+        </div>
+        <div class="call-desc">Sends payment confirmation to user: vendor, amount paid, transaction ID, date. Uses only fields already in the compact state — no DB re-read needed.</div>
+      </div>
+
+      <div class="call-node active">
+        <div class="call-top">
+          <span class="file-badge">notifications/callback_handler.py</span>
+          <span class="fn-name">_close_trace</span>
+        </div>
+        <div class="call-desc">Closes verify span. Updates root trace with final output. Flushes all buffered Langfuse events to cloud.</div>
+        <div class="lf-row">
+          <span class="lf-badge span">Span</span>
+          <span class="lf-name">verify_span.end(level="DEFAULT")</span>
+        </div>
+        <div class="lf-row" style="border-top:none; padding-top:3px;">
+          <span class="lf-badge trace">Trace</span>
+          <span class="lf-name">lf.trace(id=trace_id).update(output={result:"paid", transaction_id, amount_paid, vendor})</span>
+        </div>
+        <div class="lf-row" style="border-top:none; padding-top:3px; font-size:11px; color:var(--muted);">
+          <code>flush()</code> — drains all buffered events to Langfuse Cloud
+        </div>
+      </div>
+
+    </div>
+
+    <div style="margin-top:12px; background:rgba(104,211,145,.06); border:1px solid rgba(104,211,145,.2); border-radius:8px; padding:12px 14px;">
+      <div style="font-weight:700;color:var(--green);margin-bottom:3px;">✓ Loop complete</div>
+      <div class="muted">Agent returns to idle. Sleeps until the next webhook fires. The <code>InvoiceProcessingState</code> object is garbage-collected. All durable state lives in the DB. Full trace visible in Langfuse Cloud at <code>https://cloud.langfuse.com</code>.</div>
+    </div>
+
+  </div><!-- /trace -->
+
+  <!-- ═══════════════════════════════════════
+       RIGHT — STATE PANEL
+  ═══════════════════════════════════════ -->
+  <div class="state-panel">
+    <div class="state-title">InvoiceProcessingState &nbsp;·&nbsp; final snapshot</div>
+    <div class="state-box">
+<span class="key"># ── Compact #1 ────────────</span><br/>
+<span class="s1">message_id</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span class="s1">"msg-abc123"</span><br/>
+<span class="s1">is_invoice</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span class="s1">True</span><br/>
+<span class="s1">sender_domain</span> &nbsp;&nbsp;= <span class="s1">"acme.com"</span><br/>
+<span class="s1">attachment_types</span>= <span class="s1">["application/pdf"]</span><br/>
+<br/>
+<span class="key"># ── Compact #2 ────────────</span><br/>
+<span class="s2">vendor</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span class="s2">"Acme Corp"</span><br/>
+<span class="s2">invoice_id</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span class="s2">"INV-2024-001"</span><br/>
+<span class="s2">amount_due</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span class="s2">Decimal("149.99")</span><br/>
+<span class="s2">currency</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span class="s2">"USD"</span><br/>
+<span class="s2">due_date</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span class="s2">date(2024,12,31)</span><br/>
+<span class="s2">payment_ref</span> &nbsp;&nbsp;&nbsp;&nbsp;= <span class="s2">"REF-001"</span><br/>
+<span class="s2">confidence</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span class="s2">{"vendor":0.97,…}</span><br/>
+<br/>
+<span class="key"># ── Compact #3 ────────────</span><br/>
+<span class="s3">dedup_status</span> &nbsp;&nbsp;&nbsp;= <span class="s3">"new"</span><br/>
+<span class="s3">payee_id</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span class="s3">"payee-acme-001"</span><br/>
+<span class="s3">payment_date</span> &nbsp;&nbsp;&nbsp;= <span class="s3">date(2024,12,29)</span><br/>
+<span class="s3">escalation_reason</span>=<span class="s3">None</span><br/>
+<br/>
+<span class="key"># ── Compact #4 ────────────</span><br/>
+<span class="s4">approval_status</span> = <span class="s4">"approved"</span><br/>
+<span class="s4">approved_by</span> &nbsp;&nbsp;&nbsp;&nbsp;= <span class="s4">"user@example.com"</span><br/>
+<span class="s4">approved_at</span> &nbsp;&nbsp;&nbsp;&nbsp;= <span class="s4">datetime(…)</span><br/>
+<span class="s4">amount_confirmed</span>= <span class="s4">Decimal("149.99")</span><br/>
+<br/>
+<span class="key"># ── Compact #5 ────────────</span><br/>
+<span class="s5">transaction_id</span> &nbsp;= <span class="s5">"pi_3OxA2KLKJ…"</span><br/>
+<span class="s5">payment_status</span> &nbsp;= <span class="s5">"succeeded"</span><br/>
+<span class="s5">retry_count</span> &nbsp;&nbsp;&nbsp;&nbsp;= <span class="s5">0</span>
+    </div>
+    <div class="state-legend">
+      <div class="sl"><div class="sl-dot" style="background:var(--green);"></div>Compact #1</div>
+      <div class="sl"><div class="sl-dot" style="background:var(--accent2);"></div>Compact #2</div>
+      <div class="sl"><div class="sl-dot" style="background:var(--accent);"></div>Compact #3</div>
+      <div class="sl"><div class="sl-dot" style="background:var(--warn);"></div>Compact #4</div>
+      <div class="sl"><div class="sl-dot" style="background:var(--danger);"></div>Compact #5</div>
+    </div>
+
+    <!-- Langfuse Trace Tree -->
+    <div class="state-title" style="margin-top:22px;">
+      Langfuse Trace Hierarchy
+    </div>
+    <div class="lf-tree">
+<span class="lt">◉ TRACE</span> <span class="lm">invoice_processing</span><br/>
+<span class="lm">│  id = "invoice-{message_id}"</span><br/>
+<span class="lm">│  host: cloud.langfuse.com</span><br/>
+<span class="lm">│</span><br/>
+<span class="lm">├─</span><span class="ls"> SPAN</span> <span class="lm">perceive</span><br/>
+<span class="lm">│  ├─</span><span class="ls"> SPAN</span> <span class="lm">classify_email</span><br/>
+<span class="lm">│  │  ├─</span><span class="le"> EVENT</span> <span class="lm">rule_filter</span><br/>
+<span class="lm">│  │  └─</span><span class="lg"> GEN</span> <span class="lm">classify_llm_fallback</span><br/>
+<span class="lm">│  │  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span><span class="lg">claude-3-haiku-20240307</span><br/>
+<span class="lm">│  └─</span><span class="le"> EVENT</span> <span class="lm">compact_1</span><br/>
+<span class="lm">│</span><br/>
+<span class="lm">├─</span><span class="ls"> SPAN</span> <span class="lm">reason</span><br/>
+<span class="lm">│  ├─</span><span class="lg"> GEN</span> <span class="lm">extract_invoice_fields</span><br/>
+<span class="lm">│  │  &nbsp;&nbsp;&nbsp;&nbsp;</span><span class="lg">claude-3-5-sonnet-20241022</span><br/>
+<span class="lm">│  ├─</span><span class="lg"> GEN</span> <span class="lm">extract_invoice_fields_retry</span><br/>
+<span class="lm">│  └─</span><span class="le"> EVENT</span> <span class="lm">compact_2</span><br/>
+<span class="lm">│</span><br/>
+<span class="lm">├─</span><span class="ls"> SPAN</span> <span class="lm">plan</span><br/>
+<span class="lm">│  └─</span><span class="le"> EVENT</span> <span class="lm">compact_3</span><br/>
+<span class="lm">│</span><br/>
+<span class="lm">├─</span><span class="ls"> SPAN</span> <span class="lm">gate</span> <span class="lw">← left open ⏸</span><br/>
+<span class="lm">│</span><br/>
+<span class="lm">╌╌╌╌╌ async gap (hours) ╌╌╌╌╌</span><br/>
+<span class="lm">│</span><br/>
+<span class="lm">├─</span><span class="ls"> SPAN</span> <span class="lm">gate</span> <span class="lw">← resumed + closed</span><br/>
+<span class="lm">├─</span><span class="le"> EVENT</span> <span class="lm">compact_4</span><br/>
+<span class="lm">│</span><br/>
+<span class="lm">├─</span><span class="ls"> SPAN</span> <span class="lm">act</span><br/>
+<span class="lm">│  └─</span><span class="le"> EVENT</span> <span class="lm">compact_5</span><br/>
+<span class="lm">│</span><br/>
+<span class="lm">└─</span><span class="ls"> SPAN</span> <span class="lm">verify</span><br/>
+<span class="lm">&nbsp;&nbsp;&nbsp;output: {result:"paid",…}</span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+      <div class="sl"><span class="lf-badge trace" style="font-size:10px;">Trace</span><span style="font-size:10px;color:var(--muted);margin-left:4px;">root</span></div>
+      <div class="sl"><span class="lf-badge span" style="font-size:10px;">Span</span><span style="font-size:10px;color:var(--muted);margin-left:4px;">timing</span></div>
+      <div class="sl"><span class="lf-badge generation" style="font-size:10px;">Gen</span><span style="font-size:10px;color:var(--muted);margin-left:4px;">LLM call</span></div>
+      <div class="sl"><span class="lf-badge event" style="font-size:10px;">Event</span><span style="font-size:10px;color:var(--muted);margin-left:4px;">compact</span></div>
+    </div>
+
+    <!-- File index -->
+    <div class="state-title" style="margin-top:20px;">File Index</div>
+    <div style="display:flex;flex-direction:column;gap:5px;">
+      <div style="background:var(--code-bg);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-family:monospace;font-size:11px;line-height:1.8;">
+        <span style="color:var(--accent2);">agent/</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--green);">orchestrator.py</span>&nbsp;<span style="color:var(--muted);">← exists</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--green);">state.py</span>&nbsp;<span style="color:var(--muted);">← exists</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--green);">tracer.py</span>&nbsp;<span style="color:var(--muted);">← exists</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--text);">scheduler.py</span><br/>
+        <span style="color:var(--accent2);">trigger/</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--text);">webhook_receiver.py</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--text);">queue.py</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--text);">queue_worker.py</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--text);">email_fetcher.py</span><br/>
+        <span style="color:var(--accent2);">extraction/</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--green);">classifier.py</span>&nbsp;<span style="color:var(--muted);">← exists</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--green);">extractor.py</span>&nbsp;<span style="color:var(--muted);">← exists</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--text);">pdf_parser.py</span><br/>
+        <span style="color:var(--accent2);">store/</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--text);">invoice_store.py</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--text);">dedup.py</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--text);">audit_log.py</span><br/>
+        <span style="color:var(--accent2);">payees/</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--text);">registry.py</span><br/>
+        <span style="color:var(--accent2);">payment/</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--text);">adapter.py</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--text);">stripe_adapter.py</span><br/>
+        <span style="color:var(--accent2);">notifications/</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--text);">hitl.py</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--green);">callback_handler.py</span>&nbsp;<span style="color:var(--muted);">← exists</span><br/>
+        &nbsp;&nbsp;<span style="color:var(--text);">notifier.py</span>
+      </div>
+    </div>
+
+    <!-- Branch summary -->
+    <div class="state-title" style="margin-top:20px;">Exit Branches</div>
+    <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
+      <div style="background:rgba(252,129,129,.06);border:1px solid rgba(252,129,129,.2);border-radius:6px;padding:8px 10px;">
+        <div style="color:var(--danger);font-weight:600;margin-bottom:2px;">✗ Not an invoice</div>
+        <div style="color:var(--muted);">After classify → discard, no DB write</div>
+      </div>
+      <div style="background:rgba(252,129,129,.06);border:1px solid rgba(252,129,129,.2);border-radius:6px;padding:8px 10px;">
+        <div style="color:var(--danger);font-weight:600;margin-bottom:2px;">✗ Low confidence</div>
+        <div style="color:var(--muted);">After extract → escalate, wait for user</div>
+      </div>
+      <div style="background:rgba(252,129,129,.06);border:1px solid rgba(252,129,129,.2);border-radius:6px;padding:8px 10px;">
+        <div style="color:var(--danger);font-weight:600;margin-bottom:2px;">✗ Duplicate</div>
+        <div style="color:var(--muted);">After dedup → log, no payment</div>
+      </div>
+      <div style="background:rgba(252,129,129,.06);border:1px solid rgba(252,129,129,.2);border-radius:6px;padding:8px 10px;">
+        <div style="color:var(--danger);font-weight:600;margin-bottom:2px;">✗ Unknown vendor</div>
+        <div style="color:var(--muted);">After payee match → suspend, await payee setup</div>
+      </div>
+      <div style="background:rgba(252,129,129,.06);border:1px solid rgba(252,129,129,.2);border-radius:6px;padding:8px 10px;">
+        <div style="color:var(--danger);font-weight:600;margin-bottom:2px;">✗ Rejected / timeout</div>
+        <div style="color:var(--muted);">After HITL → trace closed with level=WARNING</div>
+      </div>
+      <div style="background:rgba(252,129,129,.06);border:1px solid rgba(252,129,129,.2);border-radius:6px;padding:8px 10px;">
+        <div style="color:var(--danger);font-weight:600;margin-bottom:2px;">✗ Payment failed</div>
+        <div style="color:var(--muted);">Terminal: trace level=ERROR. Retryable: up to 3× backoff</div>
+      </div>
+    </div>
+
+  </div><!-- /state-panel -->
+</div><!-- /layout -->
+
+<hr/>
+<p class="muted" style="text-align:center;">Pay Me On Time · Call Flow &amp; Langfuse Trace · 2026</p>
+
+</div>
+</body>
+</html>
